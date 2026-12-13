@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Stack, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Stack, TextField, Typography,
 } from '@mui/material'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded'
@@ -8,10 +8,9 @@ import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
 import { api, ApiError } from '../api'
-import type { DriverLocation, TrackingInfo } from '../types'
+import type { TrackingInfo } from '../types'
 import { LoadingState } from '../components/common'
-import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
-import { formatDateTime, isLocationStale } from '../utils'
+import { formatDateTime } from '../utils'
 
 type Props = {
   initialNumber?: string
@@ -29,8 +28,7 @@ const readable: Record<string, string> = {
 export default function TrackingPage({ initialNumber = '', onExit, mode, onToggleMode }: Props) {
   const [shipmentNumber, setShipmentNumber] = useState(initialNumber)
   const [tracking, setTracking] = useState<TrackingInfo | null>(null)
-  const [locations, setLocations] = useState<DriverLocation[]>([])
-  const [locationError, setLocationError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -45,18 +43,12 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
     setShipmentNumber(normalized)
     setLoading(true)
     setError('')
-    setLocationError('')
     setTracking(null)
-    setLocations([])
+    setRefreshError('')
     try {
       const result = await api.tracking(normalized)
       setTracking(result)
       window.history.replaceState({}, '', `/track/${encodeURIComponent(normalized)}`)
-      try {
-        setLocations(await api.trackingLocations(normalized))
-      } catch (caught) {
-        setLocationError(caught instanceof ApiError ? caught.message : 'Location updates are temporarily unavailable.')
-      }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to find this shipment.')
     } finally {
@@ -66,15 +58,10 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
 
   const refreshTracking = useCallback(async (number: string) => {
     try {
-      const [result, locationUpdates] = await Promise.all([
-        api.tracking(number),
-        api.trackingLocations(number),
-      ])
-      setTracking(result)
-      setLocations(locationUpdates)
-      setLocationError('')
+      setTracking(await api.tracking(number))
+      setRefreshError('')
     } catch (caught) {
-      setLocationError(caught instanceof ApiError ? caught.message : 'Location updates are temporarily unavailable.')
+      setRefreshError(caught instanceof ApiError ? caught.message : 'Status updates are temporarily unavailable.')
     }
   }, [])
 
@@ -88,25 +75,6 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
     const intervalId = window.setInterval(() => void refreshTracking(activeTrackingNumber), 15000)
     return () => window.clearInterval(intervalId)
   }, [activeTrackingNumber, refreshTracking])
-
-  const mapPoints = useMemo<LiveMapPoint[]>(() => {
-    const latest = tracking?.latestLocation ?? locations[0]
-    if (!latest) return []
-    return [{
-      id: tracking?.shipmentNumber ?? 'shipment',
-      title: tracking?.shipmentNumber ?? 'Driver location',
-      subtitle: tracking ? readable[tracking.currentStatus] ?? tracking.currentStatus.replaceAll('_', ' ') : undefined,
-      latitude: latest.latitude,
-      longitude: latest.longitude,
-      recordedAt: latest.recordedAt,
-      estimatedArrivalAt: latest.estimatedArrivalAt,
-      stale: isLocationStale(latest.recordedAt),
-    }]
-  }, [locations, tracking])
-
-  const mapRoutes = useMemo<LiveMapRoute[]>(() => locations.length > 1
-    ? [{ id: tracking?.shipmentNumber ?? 'shipment', positions: [...locations].reverse().map(({ latitude, longitude }) => [latitude, longitude]) }]
-    : [], [locations, tracking?.shipmentNumber])
 
   return (
     <Box className="tracking-page">
@@ -142,41 +110,7 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
               <ArrowForwardRoundedIcon className="tracking-route-arrow" />
               <Box><Typography className="eyebrow">DELIVERY LOCATION</Typography><Typography>{tracking.deliveryLocation}</Typography></Box>
             </Box>
-            {tracking.latestLocation && (
-              <Box className="public-location-card">
-                <Box>
-                  <Typography className="eyebrow">LATEST DRIVER LOCATION</Typography>
-                  <Typography sx={{ mt: 0.5, fontWeight: 650 }}>
-                    {tracking.latestLocation.latitude.toFixed(5)}, {tracking.latestLocation.longitude.toFixed(5)}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Updated {formatDateTime(tracking.latestLocation.recordedAt)}
-                    {tracking.latestLocation.accuracyMeters !== null ? ` · Accuracy ±${Math.round(tracking.latestLocation.accuracyMeters)} m` : ''}
-                  </Typography>
-                </Box>
-                {tracking.latestLocation.estimatedArrivalAt && (
-                  <Box className="location-eta">
-                    <Typography className="eyebrow">ESTIMATED ARRIVAL</Typography>
-                    <Typography sx={{ mt: 0.5, fontWeight: 700 }}>{formatDateTime(tracking.latestLocation.estimatedArrivalAt)}</Typography>
-                  </Box>
-                )}
-              </Box>
-            )}
-            {locationError && <Alert severity="warning" sx={{ mb: 2 }}>{locationError}</Alert>}
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>Live shipment map</Typography>
-              <LiveMap points={mapPoints} routes={mapRoutes} height={360} />
-            </Box>
-            {locations.length > 0 && (
-              <Box sx={{ mb: 3 }}>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Recent location updates</Typography>
-                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                  {locations.map((location, index) => (
-                    <Chip key={`${location.recordedAt}-${index}`} size="small" variant="outlined" label={`${formatDateTime(location.recordedAt)} · ${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`} />
-                  ))}
-                </Stack>
-              </Box>
-            )}
+            {refreshError && <Alert severity="warning" sx={{ mb: 2 }}>{refreshError}</Alert>}
             <Typography variant="h6" sx={{ mb: 2.5 }}>Delivery progress</Typography>
             {tracking.timeline.length === 0 ? <Typography color="text.secondary">Tracking updates will appear here as your shipment moves.</Typography> : (
               <Stack className="public-timeline">

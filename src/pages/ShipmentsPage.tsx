@@ -129,7 +129,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
       setDocuments(docs)
       setAssignmentHistory(history)
       try {
-        setTracking(await api.tracking(shipment.shipmentNumber))
+        setTracking(await api.staffTracking(shipment.shipmentNumber, user.accessToken))
         setTrackingError('')
       } catch (caught) {
         setTracking(null)
@@ -165,7 +165,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
     if (!trackingShipmentNumber) return
     const refreshTracking = async () => {
       try {
-        setTracking(await api.tracking(trackingShipmentNumber))
+        setTracking(await api.staffTracking(trackingShipmentNumber, user.accessToken))
         setTrackingError('')
       } catch (caught) {
         setTrackingError(caught instanceof ApiError ? caught.message : 'Live location is temporarily unavailable.')
@@ -173,7 +173,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
     }
     const intervalId = window.setInterval(() => void refreshTracking(), 15000)
     return () => window.clearInterval(intervalId)
-  }, [trackingShipmentNumber])
+  }, [trackingShipmentNumber, user.accessToken])
 
   const shipmentMapPoints = useMemo<LiveMapPoint[]>(() => {
     const latest = tracking?.latestLocation
@@ -466,6 +466,10 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
     }
     if (nextStatus === 'DELIVERED' && !documents.some((item) => item.documentType === 'DELIVERY_PROOF')) {
       setError('Upload a delivery proof document before marking this shipment delivered.')
+      return
+    }
+    if (nextStatus === 'DELIVERED' && !documents.some((item) => item.documentType === 'SIGNATURE')) {
+      setError('Upload the customer signature before marking this shipment delivered.')
       return
     }
     setSaving(true)

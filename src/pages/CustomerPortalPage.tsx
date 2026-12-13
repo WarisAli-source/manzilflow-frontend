@@ -16,11 +16,12 @@ import { api, ApiError } from '../api'
 import type {
   Concern, ConcernCategory, CustomerAuthUser, CustomerReturn, CustomerReturnInput,
   CustomerReturnLocation, CustomerReturnReason, CustomerReturnStatus, CustomerShipment,
-  CreateConcernInput, InAppNotification, TrackingInfo,
+  CreateConcernInput, ConcernAttachment, InAppNotification, TrackingInfo,
 } from '../types'
 import { EmptyState, LoadingState, PageHeader } from '../components/common'
 import { formatDate, formatDateTime, isLocationStale } from '../utils'
 import ConcernTimeline from '../components/ConcernTimeline'
+import ConcernAttachments from '../components/ConcernAttachments'
 import NotificationCenter from '../components/NotificationCenter'
 import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
 
@@ -250,6 +251,12 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to load return details.')
     }
+  }
+
+  function attachmentAdded(concernId: number, attachment: ConcernAttachment) {
+    const add = (item: Concern) => item.id === concernId ? { ...item, attachments: [...item.attachments, attachment] } : item
+    setConcerns((current) => current.map(add))
+    setSelectedConcern((current) => current && add(current))
   }
 
   async function openConcern(id: number) {
@@ -622,6 +629,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
             <Stack spacing={2} sx={{ pt: 0.5 }}>
               <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}><Typography color="text.secondary">{selectedConcern.category.replaceAll('_', ' ')}</Typography><ConcernChip status={selectedConcern.status} /></Stack>
               <ConcernTimeline concern={selectedConcern} audience="customer" />
+              <ConcernAttachments key={selectedConcern.id} concern={selectedConcern} audience="customer" token={user.accessToken} onAdded={(attachment) => attachmentAdded(selectedConcern.id, attachment)} />
               {!selectedConcern.companyResponse && <Typography variant="body2" color="text.secondary">The company has not responded yet.</Typography>}
             </Stack>
           </DialogContent>

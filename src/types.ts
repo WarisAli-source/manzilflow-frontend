@@ -330,6 +330,16 @@ export interface Concern {
   updatedAt: string
   respondedAt: string | null
   timeline: ConcernTimelineEntry[]
+  attachments: ConcernAttachment[]
+}
+
+export interface ConcernAttachment {
+  id: number
+  originalFileName: string
+  contentType: string
+  fileSize: number
+  uploadedByType: ConcernHistoryActorType
+  uploadedAt: string
 }
 
 export interface CreateConcernInput {
@@ -581,4 +591,27 @@ export interface InvoiceInput {
   currencyCode?: string
   dueDate?: string
   paymentTermsDays?: number
+}
+
+export type InboundItemCondition = 'GOOD' | 'DAMAGED' | 'DEFECTIVE'
+
+export interface InboundReceiptInput {
+  senderName: string
+  senderPhone?: string
+  trackingNumber?: string
+  description: string
+  itemCondition: InboundItemCondition
+  notes?: string
+}
+
+export interface InboundReceipt {
+  id: number
+  senderName: string
+  senderPhone: string | null
+  trackingNumber: string | null
+  description: string
+  itemCondition: InboundItemCondition
+  notes: string | null
+  receivedByUserId: number
+  receivedAt: string
 }

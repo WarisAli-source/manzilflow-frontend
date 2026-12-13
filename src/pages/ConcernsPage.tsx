@@ -4,9 +4,10 @@ import {
   Divider, Grid, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
 import { api, ApiError } from '../api'
-import type { AuthUser, Concern, ConcernStatus } from '../types'
+import type { AuthUser, Concern, ConcernAttachment, ConcernStatus } from '../types'
 import { EmptyState, LoadingState, PageHeader } from '../components/common'
 import ConcernTimeline from '../components/ConcernTimeline'
+import ConcernAttachments from '../components/ConcernAttachments'
 import { formatDateTime } from '../utils'
 
 type Props = { user: AuthUser }
@@ -48,6 +49,12 @@ export default function ConcernsPage({ user }: Props) {
     setNextStatus(concern.status)
     setResponse(concern.companyResponse ?? '')
     setError('')
+  }
+
+  function attachmentAdded(concernId: number, attachment: ConcernAttachment) {
+    const add = (item: Concern) => item.id === concernId ? { ...item, attachments: [...item.attachments, attachment] } : item
+    setConcerns((current) => current.map(add))
+    setActive((current) => current && add(current))
   }
 
   async function saveResponse(event: FormEvent<HTMLFormElement>) {
@@ -124,6 +131,8 @@ export default function ConcernsPage({ user }: Props) {
               <Box><Typography className="eyebrow">CUSTOMER MESSAGE</Typography><Typography sx={{ mt: 0.5 }}>{active.description}</Typography></Box>
               <Divider />
               <ConcernTimeline concern={active} audience="company" />
+              <Divider />
+              <ConcernAttachments key={active.id} concern={active} audience="company" token={user.accessToken} onAdded={(attachment) => attachmentAdded(active.id, attachment)} />
               <Divider />
               {active && isFinalConcernStatus(active.status) && (
                 <Alert severity="success">This concern is {active.status.toLowerCase()} and is read-only.</Alert>

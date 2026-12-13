@@ -4,6 +4,7 @@ import type {
   AssignCustomerReturnInput,
   AuthUser,
   Concern,
+  ConcernAttachment,
   ConcernStatus,
   Company,
   CompanyUpdate,
@@ -37,6 +38,8 @@ import type {
   InvoiceInput,
   PaymentReceipt,
   InAppNotification,
+  InboundReceipt,
+  InboundReceiptInput,
   LoginRequest,
   LoginChallenge,
   MarkAllNotificationsReadResult,
@@ -126,6 +129,25 @@ async function request<T>(
   return response.json() as Promise<T>
 }
 
+async function requestFile(path: string, token: string): Promise<Blob> {
+  const headers = new Headers({ Authorization: `Bearer ${token}` })
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${API_PREFIX}${path}`, { headers })
+  } catch {
+    throw new ApiError('Unable to reach the API. Check that it is running and, for cross-origin requests, that backend CORS allows this frontend origin.', 0)
+  }
+  if (response.status === 401) unauthorizedHandler?.()
+  if (!response.ok) throw new ApiError(`Unable to download the file (${response.status}).`, response.status)
+  return response.blob()
+}
+
+function fileBody(file: File): FormData {
+  const body = new FormData()
+  body.set('file', file)
+  return body
+}
+
 function jsonBody(value: unknown): string {
   return JSON.stringify(value)
 }
@@ -189,8 +211,15 @@ export const api = {
     request<Shipment>(`/shipments/${id}/delivery-exceptions`, { method: 'POST', body: jsonBody(body) }, token),
   tracking: (shipmentNumber: string) =>
     request<TrackingInfo>(`/tracking/${encodeURIComponent(shipmentNumber)}`),
-  trackingLocations: (shipmentNumber: string) =>
-    request<DriverLocation[]>(`/tracking/${encodeURIComponent(shipmentNumber)}/locations`),
+  // Driver positions need a signed-in company user; the public lookup never includes them.
+  staffTracking: async (shipmentNumber: string, token: string): Promise<TrackingInfo> => {
+    const path = `/tracking/${encodeURIComponent(shipmentNumber)}`
+    const [info, locations] = await Promise.all([
+      request<TrackingInfo>(path),
+      request<DriverLocation[]>(`${path}/locations`, {}, token),
+    ])
+    return { ...info, latestLocation: locations[0] ?? null, locationHistory: locations }
+  },
   updateTrackingLocation: (body: DriverLocationInput, token: string) =>
     request<DriverLocation>('/tracking/locations', { method: 'POST', body: jsonBody(body) }, token),
   documents: (shipmentId: number, token: string) =>
@@ -205,18 +234,8 @@ export const api = {
     body.set('file', file)
     return request<ShipmentDocument>(`/shipments/${shipmentId}/documents`, { method: 'POST', body }, token)
   },
-  downloadDocument: async (id: number, token: string): Promise<Blob> => {
-    const headers = new Headers({ Authorization: `Bearer ${token}` })
-    let response: Response
-    try {
-      response = await fetch(`${API_BASE_URL}${API_PREFIX}/documents/${id}/download`, { headers })
-    } catch {
-      throw new ApiError('Unable to reach the API. Check that it is running and, for cross-origin requests, that backend CORS allows this frontend origin.', 0)
-    }
-    if (response.status === 401) unauthorizedHandler?.()
-    if (!response.ok) throw new ApiError(`Unable to download document (${response.status}).`, response.status)
-    return response.blob()
-  },
+  downloadDocument: (id: number, token: string) =>
+    requestFile(`/documents/${id}/download`, token),
   deleteDocument: (id: number, token: string) =>
     request<void>(`/documents/${id}`, { method: 'DELETE' }, token),
   invoices: (token: string) => request<Invoice[]>('/invoices', {}, token),
@@ -297,4 +316,15 @@ export const api = {
     request<InAppNotification>(`/notifications/${id}/read`, { method: 'PATCH' }, token),
   markAllNotificationsRead: (token: string) =>
     request<MarkAllNotificationsReadResult>('/notifications/read-all', { method: 'POST' }, token),
+  customerUploadConcernAttachment: (concernId: number, file: File, token: string) =>
+    request<ConcernAttachment>(`/customer/concerns/${concernId}/attachments`, { method: 'POST', body: fileBody(file) }, token),
+  customerDownloadConcernAttachment: (concernId: number, attachmentId: number, token: string) =>
+    requestFile(`/customer/concerns/${concernId}/attachments/${attachmentId}/download`, token),
+  uploadConcernAttachment: (concernId: number, file: File, token: string) =>
+    request<ConcernAttachment>(`/concerns/${concernId}/attachments`, { method: 'POST', body: fileBody(file) }, token),
+  downloadConcernAttachment: (concernId: number, attachmentId: number, token: string) =>
+    requestFile(`/concerns/${concernId}/attachments/${attachmentId}/download`, token),
+  inboundReceipts: (token: string) => request<InboundReceipt[]>('/inbound-receipts', {}, token),
+  createInboundReceipt: (body: InboundReceiptInput, token: string) =>
+    request<InboundReceipt>('/inbound-receipts', { method: 'POST', body: jsonBody(body) }, token),
 }

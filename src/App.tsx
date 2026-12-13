@@ -14,6 +14,7 @@ import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined'
+import MoveToInboxOutlinedIcon from '@mui/icons-material/MoveToInboxOutlined'
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
@@ -40,6 +41,7 @@ const CustomerAuthScreen = lazy(() => import('./components/CustomerAuthScreen'))
 const ConcernsPage = lazy(() => import('./pages/ConcernsPage'))
 const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
+const InboundPage = lazy(() => import('./pages/InboundPage'))
 
 const drawerWidth = 252
 function createAppTheme(mode: PaletteMode) {
@@ -93,6 +95,7 @@ const navItems: NavItem[] = [
   { id: 'invoices', label: 'Invoices', icon: ReceiptLongOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'concerns', label: 'Customer concerns', icon: ReportProblemOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'returns', label: 'Customer returns', icon: ReplayOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER', 'DRIVER'], group: 'WORKSPACE' },
+  { id: 'inbound', label: 'Inbound receiving', icon: MoveToInboxOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'WORKSPACE' },
   { id: 'users', label: 'Team members', icon: PeopleAltOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'MANAGE' },
   { id: 'drivers', label: 'Drivers', icon: LocalShippingOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
   { id: 'vehicles', label: 'Vehicles', icon: DirectionsCarOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
@@ -349,6 +352,8 @@ export default function App() {
         ? <InvoicesPage key={invoiceId ?? 'list'} user={user} invoiceId={invoiceId} onNavigate={navigate} />
         : activePage === 'returns'
           ? <ReturnsPage key={returnId ?? 'list'} user={user} initialReturnId={returnId} />
+        : activePage === 'inbound'
+          ? <InboundPage user={user} />
         : activePage === 'concerns'
           ? <ConcernsPage user={user} />
         : ['company', 'users', 'drivers', 'vehicles'].includes(activePage)

@@ -592,8 +592,10 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
               setAssignmentOpen(true)
             }}>{detail.assignedDriverId ? 'Reassign' : 'Assign'}</Button>}
             {canManage && <>
+              {detail.status !== 'DELIVERED' && detail.status !== 'CANCELLED' && <>
               <Button variant="outlined" disabled={saving} onClick={() => { setCustomerPhone(detail.customerPhone); setError(''); setContactOpen(true) }}>Edit receiver</Button>
               <Button variant="outlined" startIcon={<PersonAddAlt1OutlinedIcon />} disabled={saving} onClick={() => void inviteCustomer()}>Invite receiver</Button>
+              </>}
               <Button variant="text" startIcon={<HistoryOutlinedIcon />} disabled={saving} onClick={() => void showInvitationLogs()}>Invitation history</Button>
             </>}
             {isDriver && detail.status !== 'DELIVERED' && detail.status !== 'CANCELLED' && <>
@@ -741,7 +743,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
             <Card className="content-card document-card">
               <Box className="card-heading"><Box><Typography variant="h6">Documents</Typography><Typography variant="body2" color="text.secondary">{documents.length} attached</Typography></Box><Tooltip title="Upload document"><IconButton aria-label="Upload document" onClick={() => setUploadOpen(true)}><CloudUploadOutlinedIcon /></IconButton></Tooltip></Box>
               {documents.length === 0 ? <EmptyState title="No documents yet" description="Pickup or delivery proofs will be stored here." /> : <Stack divider={<Divider />} className="document-list">
-                {documents.map((document) => <Box key={document.id} className="document-row"><Box className="document-type-icon">{document.originalFileName.split('.').pop()?.toUpperCase() ?? 'FILE'}</Box><Box className="document-info"><Typography variant="body2" sx={{ fontWeight: 650 }} noWrap>{document.originalFileName}</Typography><Typography variant="caption" color="text.secondary">{document.documentType.replaceAll('_', ' ')} · {formatDate(document.uploadedAt)}</Typography></Box><IconButton size="small" aria-label={`Download ${document.originalFileName}`} onClick={() => void downloadDocument(document)}><DownloadOutlinedIcon fontSize="small" /></IconButton>{user.role === 'COMPANY_ADMIN' && <IconButton size="small" color="error" aria-label={`Delete ${document.originalFileName}`} onClick={() => void deleteDocument(document)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>}</Box>)}
+                {documents.map((document) => <Box key={document.id} className="document-row"><Box className="document-type-icon">{document.originalFileName.split('.').pop()?.toUpperCase() ?? 'FILE'}</Box><Box className="document-info"><Typography variant="body2" sx={{ fontWeight: 650 }} noWrap>{document.originalFileName}</Typography><Typography variant="caption" color="text.secondary">{document.documentType.replaceAll('_', ' ')} · {formatDate(document.uploadedAt)}</Typography></Box><IconButton size="small" aria-label={`Download ${document.originalFileName}`} onClick={() => void downloadDocument(document)}><DownloadOutlinedIcon fontSize="small" /></IconButton>{user.role === 'COMPANY_ADMIN' && !(detail.status === 'DELIVERED' && ['PICKUP_PROOF', 'DELIVERY_PROOF', 'SIGNATURE'].includes(document.documentType)) && <IconButton size="small" color="error" aria-label={`Delete ${document.originalFileName}`} onClick={() => void deleteDocument(document)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>}</Box>)}
               </Stack>}
             </Card>
           </Grid>

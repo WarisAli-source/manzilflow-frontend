@@ -17,6 +17,8 @@ type Props = {
   onExit?: () => void
   mode: 'light' | 'dark'
   onToggleMode: () => void
+  /** Rendered inside the company workspace: no public header and no URL changes. */
+  embedded?: boolean
 }
 
 const readable: Record<string, string> = {
@@ -25,7 +27,7 @@ const readable: Record<string, string> = {
   DELIVERED: 'Delivered', CANCELLED: 'Cancelled',
 }
 
-export default function TrackingPage({ initialNumber = '', onExit, mode, onToggleMode }: Props) {
+export default function TrackingPage({ initialNumber = '', onExit, mode, onToggleMode, embedded = false }: Props) {
   const [shipmentNumber, setShipmentNumber] = useState(initialNumber)
   const [tracking, setTracking] = useState<TrackingInfo | null>(null)
   const [refreshError, setRefreshError] = useState('')
@@ -48,13 +50,13 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
     try {
       const result = await api.tracking(normalized)
       setTracking(result)
-      window.history.replaceState({}, '', `/track/${encodeURIComponent(normalized)}`)
+      if (!embedded) window.history.replaceState({}, '', `/track/${encodeURIComponent(normalized)}`)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to find this shipment.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [embedded])
 
   const refreshTracking = useCallback(async (number: string) => {
     try {
@@ -77,8 +79,8 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
   }, [activeTrackingNumber, refreshTracking])
 
   return (
-    <Box className="tracking-page">
-      <Box className="tracking-topbar">
+    <Box className={embedded ? 'tracking-page tracking-embedded' : 'tracking-page'}>
+      {!embedded && <Box className="tracking-topbar">
         <a href="/" className="brand-lockup tracking-brand"><span className="brand-mark"><LocalShippingRoundedIcon /></span><span>manzil<span className="brand-accent">flow</span></span></a>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Button aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={onToggleMode}>
@@ -86,11 +88,13 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
           </Button>
           {onExit && <Button onClick={onExit}>Company sign in</Button>}
         </Stack>
-      </Box>
+      </Box>}
       <Box className="tracking-hero">
-        <Typography className="auth-overline">MANZILFLOW SHIPMENT TRACKING</Typography>
-        <Typography variant="h2" component="h1">Your delivery, <span>in view.</span></Typography>
-        <Typography color="text.secondary">Enter your tracking number to see the latest progress on your delivery.</Typography>
+        {embedded ? <Typography variant="h4" component="h1">Track a shipment</Typography> : <>
+          <Typography className="auth-overline">MANZILFLOW SHIPMENT TRACKING</Typography>
+          <Typography variant="h2" component="h1">Your delivery, <span>in view.</span></Typography>
+          <Typography color="text.secondary">Enter your tracking number to see the latest progress on your delivery.</Typography>
+        </>}
         <Box component="form" className="tracking-search" onSubmit={(event) => void track(event, shipmentNumber)}>
           <TextField fullWidth aria-label="Shipment tracking number" placeholder="Enter shipment number" value={shipmentNumber} onChange={(event) => setShipmentNumber(event.target.value)} />
           <Button type="submit" variant="contained" size="large" disabled={loading} endIcon={<SearchRoundedIcon />}>Track shipment</Button>
@@ -123,7 +127,7 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
           </CardContent>
         </Card>
       )}
-      <Typography className="tracking-footer">Powered by <strong>manzilflow</strong> · Clear deliveries, every mile.</Typography>
+      {!embedded && <Typography className="tracking-footer">Powered by <strong>manzilflow</strong> · Clear deliveries, every mile.</Typography>}
     </Box>
   )
 }

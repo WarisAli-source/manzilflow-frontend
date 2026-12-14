@@ -27,7 +27,7 @@ import { api, setUnauthorizedHandler } from './api'
 import type { AuthUser, CustomerAuthUser, InAppNotification, PlatformSession, Role } from './types'
 import type { ManagementSection } from './pages/ManagementPage'
 import NotificationCenter from './components/NotificationCenter'
-import { initials } from './utils'
+import { initials, displayEmail } from './utils'
 import './App.css'
 
 const AuthScreen = lazy(() => import('./components/AuthScreen'))
@@ -97,6 +97,7 @@ const navItems: NavItem[] = [
   { id: 'concerns', label: 'Customer concerns', icon: ReportProblemOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'returns', label: 'Customer returns', icon: ReplayOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER', 'DRIVER'], group: 'WORKSPACE' },
   { id: 'inbound', label: 'Inbound receiving', icon: MoveToInboxOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'WORKSPACE' },
+  { id: 'track', label: 'Track shipment', icon: SearchRoundedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'users', label: 'Team members', icon: PeopleAltOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'MANAGE' },
   { id: 'drivers', label: 'Drivers', icon: LocalShippingOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
   { id: 'vehicles', label: 'Vehicles', icon: DirectionsCarOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
@@ -415,6 +416,8 @@ export default function App() {
         ? <InvoicesPage key={invoiceId ?? 'list'} user={user} invoiceId={invoiceId} onNavigate={navigate} />
         : activePage === 'returns'
           ? <ReturnsPage key={returnId ?? 'list'} user={user} initialReturnId={returnId} />
+        : activePage === 'track'
+          ? <Suspense fallback={<Box className="app-loading">Loading shipment tracking…</Box>}><TrackingPage embedded mode={mode} onToggleMode={toggleColorMode} /></Suspense>
         : activePage === 'inbound'
           ? <InboundPage user={user} />
         : activePage === 'concerns'
@@ -478,7 +481,7 @@ export default function App() {
                 <Typography variant="body2" sx={{ fontWeight: 650 }}>{breadcrumbTitle}</Typography>
               </Box>
               <Box sx={{ flex: 1 }} />
-              <Tooltip title="Track a shipment publicly"><IconButton aria-label="Public shipment tracking" onClick={() => { setActivePage('tracking'); setShipmentId(undefined); setCreateShipment(false); window.history.pushState({}, '', '/track') }}><SearchRoundedIcon /></IconButton></Tooltip>
+              {user.role !== 'DRIVER' && <Tooltip title="Track a shipment"><IconButton aria-label="Track a shipment" onClick={() => navigate('track')}><SearchRoundedIcon /></IconButton></Tooltip>}
               <NotificationCenter token={user.accessToken} onSelect={handleStaffNotification} />
               <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
                 <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={toggleColorMode}>
@@ -498,7 +501,7 @@ export default function App() {
           <Box className="app-footer"><Typography variant="caption">© {new Date().getFullYear()} Manzilflow</Typography><Typography variant="caption">Moving business forward.</Typography></Box>
         </Box>
         <Menu anchorEl={accountAnchor} open={Boolean(accountAnchor)} onClose={() => setAccountAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-          <MenuItem disabled><Box><Typography variant="body2" sx={{ fontWeight: 700 }}>{user.firstName} {user.lastName}</Typography><Typography variant="caption" color="text.secondary">{user.email}</Typography></Box></MenuItem>
+          <MenuItem disabled><Box><Typography variant="body2" sx={{ fontWeight: 700 }}>{user.firstName} {user.lastName}</Typography><Typography variant="caption" color="text.secondary">{displayEmail(user.email)}</Typography></Box></MenuItem>
           <Divider />
           {user.role !== 'DRIVER' && <MenuItem onClick={() => navigate('company')}><BusinessOutlinedIcon fontSize="small" sx={{ mr: 1.5 }} />Company profile</MenuItem>}
           <MenuItem onClick={() => void logout()}><LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />Sign out</MenuItem>

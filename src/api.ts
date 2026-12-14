@@ -164,6 +164,11 @@ export const api = {
   register: (body: RegisterRequest) =>
     request<AuthUser>('/auth/register', { method: 'POST', body: jsonBody(body) }),
   logout: (token: string) => request<void>('/auth/logout', { method: 'POST' }, token),
+  driverRequestCode: (phoneNumber: string) =>
+    request<void>('/auth/driver/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),
+  driverVerify: (phoneNumber: string, code: string) =>
+    request<AuthUser>('/auth/driver/verify', { method: 'POST', body: jsonBody({ phoneNumber, code }) }),
+  invoicePdf: (id: number, token: string) => requestFile(`/invoices/${id}/pdf`, token),
   platformRequestCode: (phoneNumber: string) =>
     request<void>('/platform/auth/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),
   platformVerify: (phoneNumber: string, code: string) =>

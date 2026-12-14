@@ -5,6 +5,7 @@ import {
 } from '@mui/material'
 import { api, ApiError } from '../api'
 import type { AuthUser, PlatformCompany, PlatformCompanyDetail, PlatformEntity, PlatformSession, RegisterRequest } from '../types'
+import { displayEmail } from '../utils'
 
 type Props = {
   session: PlatformSession | null
@@ -181,7 +182,7 @@ function Console({ session, onOpenWorkspace }: { session: PlatformSession; onOpe
           </CardContent>
         </Card>
         <Section title="Admins and team" action="Add" onAction={() => enter(company.id, 'users')} busy={busy}
-          rows={detail.users.map((user) => ({ id: user.id, title: `${user.firstName} ${user.lastName}`, subtitle: `${user.role.replace('_', ' ').toLowerCase()} · ${user.email}`, active: user.enabled }))}
+          rows={detail.users.map((user) => ({ id: user.id, title: `${user.firstName} ${user.lastName}`, subtitle: `${user.role.replace('_', ' ').toLowerCase()} · ${displayEmail(user.email)}`, active: user.enabled }))}
           onToggle={(id, active) => setActive(company.id, 'users', id, active)} />
         <Section title="Drivers" action="Add" onAction={() => enter(company.id, 'drivers')} busy={busy}
           rows={detail.drivers.map((driver) => ({ id: driver.id, title: `${driver.firstName} ${driver.lastName}`, subtitle: `${driver.driverCode} · ${driver.phoneNumber}`, active: driver.active }))}

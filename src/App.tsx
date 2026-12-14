@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
-  AppBar, Avatar, Box, Button, CssBaseline, Divider, Drawer, IconButton, List, ListItemButton,
+  Alert, AppBar, Avatar, Box, Button, CssBaseline, Divider, Drawer, IconButton, List, ListItemButton,
   ListItemIcon, ListItemText, Menu, MenuItem, Snackbar, Toolbar, Tooltip, Typography,
   useMediaQuery, useTheme,
 } from '@mui/material'
@@ -24,7 +24,7 @@ import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
 import { ThemeProvider, createTheme, type PaletteMode } from '@mui/material/styles'
 import { api, setUnauthorizedHandler } from './api'
-import type { AuthUser, CustomerAuthUser, InAppNotification, Role } from './types'
+import type { AuthUser, CustomerAuthUser, InAppNotification, PlatformSession, Role } from './types'
 import type { ManagementSection } from './pages/ManagementPage'
 import NotificationCenter from './components/NotificationCenter'
 import { initials } from './utils'
@@ -42,6 +42,7 @@ const ConcernsPage = lazy(() => import('./pages/ConcernsPage'))
 const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
 const InboundPage = lazy(() => import('./pages/InboundPage'))
+const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 
 const drawerWidth = 252
 function createAppTheme(mode: PaletteMode) {
@@ -141,6 +142,24 @@ function readCustomerAuth(): CustomerAuthUser | null {
   return null
 }
 
+function readPlatformSession(): PlatformSession | null {
+  try {
+    const stored = localStorage.getItem('manzilflow.platform')
+    if (!stored) return null
+    const parsed: unknown = JSON.parse(stored)
+    if (
+      typeof parsed === 'object'
+      && parsed !== null
+      && 'accessToken' in parsed && typeof parsed.accessToken === 'string'
+      && 'phoneNumber' in parsed && typeof parsed.phoneNumber === 'string'
+      && 'role' in parsed && parsed.role === 'SUPER_ADMIN'
+    ) return parsed as PlatformSession
+  } catch {
+    localStorage.removeItem('manzilflow.platform')
+  }
+  return null
+}
+
 function roleTitle(role: Role): string {
   return role === 'COMPANY_ADMIN' ? 'Company admin' : role === 'DISPATCHER' ? 'Dispatcher' : 'Driver'
 }
@@ -154,6 +173,8 @@ export default function App() {
     window.location.pathname.startsWith('/customer') ? 'customer' : 'company',
   )
   const [customerNotice, setCustomerNotice] = useState('')
+  const [platformSession, setPlatformSession] = useState<PlatformSession | null>(() => readPlatformSession())
+  const [onPlatform, setOnPlatform] = useState(() => window.location.pathname.startsWith('/platform'))
   const [activePage, setActivePage] = useState(() => {
     const path = window.location.pathname
     if (path === '/track' || path.startsWith('/track/')) return 'tracking'
@@ -187,8 +208,10 @@ export default function App() {
     setUnauthorizedHandler(() => {
       localStorage.removeItem('manzilflow.auth')
       localStorage.removeItem('manzilflow.customerAuth')
+      localStorage.removeItem('manzilflow.platform')
       setUser(null)
       setCustomer(null)
+      setPlatformSession(null)
       if (window.location.pathname.startsWith('/customer')) {
         setAuthAudience('customer')
         setCustomerNotice('Your session expired. Please sign in again.')
@@ -268,6 +291,35 @@ export default function App() {
     window.history.replaceState({}, '', '/')
   }
 
+  function platformSignedIn(session: PlatformSession) {
+    localStorage.setItem('manzilflow.platform', JSON.stringify(session))
+    setPlatformSession(session)
+  }
+
+  function openWorkspace(workspaceUser: AuthUser, page: string) {
+    authenticated(workspaceUser)
+    setActivePage(page)
+    setShipmentId(undefined)
+    setInvoiceId(undefined)
+    setReturnId(undefined)
+    setCreateShipment(false)
+    setOnPlatform(false)
+    window.history.pushState({}, '', '/')
+  }
+
+  function backToPlatform() {
+    localStorage.removeItem('manzilflow.auth')
+    setUser(null)
+    setOnPlatform(true)
+    window.history.pushState({}, '', '/platform')
+  }
+
+  async function platformSignOut() {
+    if (platformSession) await api.logout(platformSession.accessToken).catch(() => undefined)
+    localStorage.removeItem('manzilflow.platform')
+    setPlatformSession(null)
+  }
+
   async function logout() {
     const activeUser = user
     setAccountAnchor(null)
@@ -282,6 +334,7 @@ export default function App() {
     localStorage.removeItem('manzilflow.auth')
     localStorage.removeItem('manzilflow.customerAuth')
     setUser(null)
+    if (activeUser?.platformOperator) await platformSignOut()
     setSnackbar(serverConfirmed ? 'You have been signed out.' : 'Signed out on this device; server sign-out could not be confirmed.')
   }
 
@@ -295,6 +348,16 @@ export default function App() {
         <CssBaseline />
         <Suspense fallback={<Box className="app-loading">Loading shipment tracking…</Box>}>
           <TrackingPage key={trackingNumber || 'tracking'} initialNumber={trackingNumber} onExit={() => navigate(customer ? 'customer' : user ? 'dashboard' : 'auth')} mode={mode} onToggleMode={toggleColorMode} />
+        </Suspense>
+      </ThemeProvider>
+    )
+  }
+  if (onPlatform) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Suspense fallback={<Box className="app-loading">Loading super admin…</Box>}>
+          <PlatformPage session={platformSession} onSignedIn={platformSignedIn} onSignOut={() => void platformSignOut()} onOpenWorkspace={openWorkspace} />
         </Suspense>
       </ThemeProvider>
     )
@@ -428,6 +491,9 @@ export default function App() {
               </Button>
             </Toolbar>
           </AppBar>
+          {user.platformOperator && <Alert severity="info" action={<Button color="inherit" size="small" onClick={backToPlatform}>Back to companies</Button>}>
+            You are running this company as super admin.
+          </Alert>}
           <Box className="page-content"><Suspense fallback={<Box className="app-loading">Loading your workspace…</Box>}>{mainContent}</Suspense></Box>
           <Box className="app-footer"><Typography variant="caption">© {new Date().getFullYear()} Manzilflow</Typography><Typography variant="caption">Moving business forward.</Typography></Box>
         </Box>

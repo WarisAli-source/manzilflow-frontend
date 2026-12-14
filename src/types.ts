@@ -19,7 +19,35 @@ export interface AuthUser {
   firstName: string
   lastName: string
   role: Role
+  /** True when the platform super admin is working inside this company. */
+  platformOperator?: boolean
 }
+
+export interface PlatformSession {
+  accessToken: string
+  phoneNumber: string
+  role: 'SUPER_ADMIN'
+}
+
+export interface PlatformCompany {
+  id: number
+  name: string
+  email: string
+  phone: string
+  gstNumber: string | null
+  address: string
+  active: boolean
+  createdAt: string
+}
+
+export interface PlatformCompanyDetail {
+  company: PlatformCompany
+  users: User[]
+  drivers: Driver[]
+  vehicles: Vehicle[]
+}
+
+export type PlatformEntity = 'users' | 'drivers' | 'vehicles'
 
 export interface LoginChallenge {
   username: string

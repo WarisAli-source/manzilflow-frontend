@@ -44,6 +44,10 @@ import type {
   LoginChallenge,
   MarkAllNotificationsReadResult,
   PaymentStatus,
+  PlatformCompany,
+  PlatformCompanyDetail,
+  PlatformEntity,
+  PlatformSession,
   ProofOfDelivery,
   ProofOfDeliveryInput,
   RecordPaymentInput,
@@ -160,6 +164,22 @@ export const api = {
   register: (body: RegisterRequest) =>
     request<AuthUser>('/auth/register', { method: 'POST', body: jsonBody(body) }),
   logout: (token: string) => request<void>('/auth/logout', { method: 'POST' }, token),
+  platformRequestCode: (phoneNumber: string) =>
+    request<void>('/platform/auth/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),
+  platformVerify: (phoneNumber: string, code: string) =>
+    request<PlatformSession>('/platform/auth/verify', { method: 'POST', body: jsonBody({ phoneNumber, code }) }),
+  platformCompanies: (token: string) => request<PlatformCompany[]>('/platform/companies', {}, token),
+  platformCompany: (id: number, token: string) => request<PlatformCompanyDetail>(`/platform/companies/${id}`, {}, token),
+  platformCreateCompany: (body: RegisterRequest, token: string) =>
+    request<PlatformCompany>('/platform/companies', { method: 'POST', body: jsonBody(body) }, token),
+  platformSetStatus: (companyId: number, entity: PlatformEntity | null, id: number, active: boolean, token: string) =>
+    request<unknown>(
+      entity ? `/platform/companies/${companyId}/${entity}/${id}/status` : `/platform/companies/${companyId}/status`,
+      { method: 'PATCH', body: jsonBody({ active }) }, token),
+  platformOpenSession: (companyId: number, token: string) =>
+    request<AuthUser>(`/platform/companies/${companyId}/session`, { method: 'POST' }, token),
+  platformReturnStep: (id: number, body: UpdateCustomerReturnDriverStatusInput, token: string) =>
+    request<CustomerReturn>(`/returns/${id}/driver-status`, { method: 'PATCH', body: jsonBody(body) }, token),
   company: (token: string) => request<Company>('/company', {}, token),
   updateCompany: (body: CompanyUpdate, token: string) =>
     request<Company>('/company', { method: 'PUT', body: jsonBody(body) }, token),

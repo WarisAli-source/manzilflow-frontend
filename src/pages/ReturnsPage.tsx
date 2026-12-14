@@ -194,7 +194,8 @@ export default function ReturnsPage({ user, initialReturnId }: Props) {
     setSaving(true)
     setError('')
     try {
-      const updated = await api.updateDriverReturnStatus(selected.id, {
+      const saveStep = isDriver ? api.updateDriverReturnStatus : api.platformReturnStep
+      const updated = await saveStep(selected.id, {
         status: nextStatus,
         ...(driverRemarks.trim() ? { remarks: driverRemarks.trim() } : {}),
       }, user.accessToken)
@@ -399,16 +400,16 @@ export default function ReturnsPage({ user, initialReturnId }: Props) {
               </Stack>
             </Box>}
 
-            {isDriver && nextStatus && <Box component="form" onSubmit={(event) => void saveDriverStatus(event)} sx={{ mt: 2.5 }}>
+            {(isDriver || user.platformOperator) && nextStatus && <Box component="form" onSubmit={(event) => void saveDriverStatus(event)} sx={{ mt: 2.5 }}>
               <Divider sx={{ mb: 2 }} />
               <Stack spacing={1.5}>
-                <Typography variant="h6">Update pickup</Typography>
+                <Typography variant="h6">{isDriver ? 'Update pickup' : 'Record the driver\u2019s step'}</Typography>
                 <TextField fullWidth multiline minRows={2} label="Remarks (optional)" slotProps={{ htmlInput: { maxLength: 1000 } }} value={driverRemarks} onChange={(event) => setDriverRemarks(event.target.value)} />
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                   <Button type="submit" variant="contained" endIcon={<ArrowForwardRoundedIcon />} disabled={saving}>
                     {saving ? 'Updating…' : `Update to ${returnStatusLabels[nextStatus]}`}
                   </Button>
-                  {selected.status !== 'ARRIVED_AT_DISPATCHER' && <Button variant="outlined" startIcon={<GpsFixedOutlinedIcon />} onClick={() => void shareCurrentLocation()} disabled={saving}>
+                  {isDriver && selected.status !== 'ARRIVED_AT_DISPATCHER' && <Button variant="outlined" startIcon={<GpsFixedOutlinedIcon />} onClick={() => void shareCurrentLocation()} disabled={saving}>
                     Share location
                   </Button>}
                 </Stack>

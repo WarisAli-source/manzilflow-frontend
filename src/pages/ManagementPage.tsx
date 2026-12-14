@@ -10,7 +10,7 @@ import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined'
 import { api, ApiError } from '../api'
 import type { AuthUser, Company, CompanyUpdate, Driver, DriverInput, Role, User, UserInput, Vehicle, VehicleInput } from '../types'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/common'
-import { formatDate } from '../utils'
+import { formatDate, displayEmail } from '../utils'
 
 export type ManagementSection = 'company' | 'users' | 'drivers' | 'vehicles'
 type FormValues = Record<string, string>
@@ -234,7 +234,7 @@ export default function ManagementPage({ section, user }: Props) {
               <TableBody>
                 {section === 'users' && users.map((record) => (
                   <TableRow key={record.id}>
-                    <TableCell><Typography sx={{ fontWeight: 650 }}>{record.firstName} {record.lastName}</Typography><Typography variant="caption" color="text.secondary">{record.email}</Typography></TableCell>
+                    <TableCell><Typography sx={{ fontWeight: 650 }}>{record.firstName} {record.lastName}</Typography><Typography variant="caption" color="text.secondary">{displayEmail(record.email)}</Typography></TableCell>
                     <TableCell><Chip size="small" label={roleLabel(record.role)} variant="outlined" /></TableCell>
                     <TableCell>{record.driverId ? drivers.find((item) => item.id === record.driverId)?.driverCode ?? `Driver #${record.driverId}` : '—'}</TableCell>
                     <TableCell><Chip size="small" label={record.enabled ? 'Active' : 'Disabled'} color={record.enabled ? 'success' : 'default'} /></TableCell>

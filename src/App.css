@@ -299,3 +299,6 @@
 @media (max-width: 899px) {
   :root[data-theme='dark'] .auth-mobile-brand { color: #edf2fb; }
 }
+
+.app-shell .tracking-page.tracking-embedded { min-height: auto; padding: 0; background: transparent; }
+.app-shell .tracking-embedded .tracking-hero { margin: 8px auto 26px; }

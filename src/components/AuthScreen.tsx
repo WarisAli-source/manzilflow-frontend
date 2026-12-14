@@ -33,6 +33,10 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [driverSignIn, setDriverSignIn] = useState(() => window.location.pathname === '/driver')
+  const [driverPhone, setDriverPhone] = useState('')
+  const [driverCodeSent, setDriverCodeSent] = useState(false)
+  const [driverCode, setDriverCode] = useState('')
 
   const setField = (field: keyof RegisterRequest, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -74,6 +78,50 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
       setMessage(`A new sign-in code was requested for ${challenge.username}. It expires ${formatDateTime(challenge.expiresAt)}.`)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to request another sign-in code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const showDriverSignIn = (show: boolean) => {
+    setDriverSignIn(show)
+    setDriverCodeSent(false)
+    setDriverCode('')
+    setError('')
+    setMessage('')
+    window.history.replaceState({}, '', show ? '/driver' : '/')
+  }
+
+  async function requestDriverCode() {
+    setError('')
+    setMessage('')
+    setLoading(true)
+    try {
+      await api.driverRequestCode(driverPhone)
+      setDriverCodeSent(true)
+      setDriverCode('')
+      setMessage('If this number belongs to an active driver, a six-digit code is on its way.')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Unable to send a code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function submitDriver(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!driverCodeSent) {
+      await requestDriverCode()
+      return
+    }
+    setError('')
+    setLoading(true)
+    try {
+      const signedIn = await api.driverVerify(driverPhone, driverCode)
+      window.history.replaceState({}, '', '/')
+      onAuthenticated(signedIn)
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Unable to sign in.')
     } finally {
       setLoading(false)
     }
@@ -124,6 +172,28 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
           <span>manzil<span className="brand-accent">flow</span></span>
         </Box>
         <Box className="auth-form-wrap">
+          {driverSignIn ? <>
+            <Typography className="auth-eyebrow">DRIVER</Typography>
+            <Typography variant="h3" component="h1" className="auth-title">Sign in with your phone</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1, mb: 3.5 }}>
+              {driverCodeSent ? `Enter the six-digit code sent to ${driverPhone}.` : 'Use the mobile number your company added for you.'}
+            </Typography>
+            {message && <Alert severity="success" sx={{ mb: 2 }}>{message}</Alert>}
+            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            <Box component="form" onSubmit={submitDriver}>
+              <Stack spacing={2.25}>
+                {!driverCodeSent
+                  ? <TextField required fullWidth label="Mobile number" type="tel" autoComplete="tel" value={driverPhone} onChange={(event) => setDriverPhone(event.target.value)} />
+                  : <TextField required fullWidth autoFocus label="Six-digit sign-in code" inputMode="numeric" autoComplete="one-time-code" value={driverCode} onChange={(event) => setDriverCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />}
+                <Button type="submit" fullWidth variant="contained" size="large" disabled={loading || (driverCodeSent && driverCode.length !== 6)} endIcon={loading ? <CircularProgress size={18} color="inherit" /> : <ArrowForwardRoundedIcon />}>
+                  {driverCodeSent ? 'Verify and sign in' : 'Send code'}
+                </Button>
+                {driverCodeSent && <Button type="button" disabled={loading} onClick={() => void requestDriverCode()}>Request a new code</Button>}
+                {driverCodeSent && <Button type="button" disabled={loading} onClick={() => showDriverSignIn(true)}>Use a different number</Button>}
+                <Button type="button" disabled={loading} onClick={() => showDriverSignIn(false)}>Back to company sign in</Button>
+              </Stack>
+            </Box>
+          </> : <>
           <Typography className="auth-eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</Typography>
           <Typography variant="h3" component="h1" className="auth-title">
             {mode === 'login' ? 'Sign in to your account' : 'Create your workspace'}
@@ -199,11 +269,16 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
                 <Link component="button" type="button" underline="hover" onClick={() => toggleMode('register')}>Register your company</Link>
               </Typography>
               <Typography variant="body2" color="text.secondary">
+                Driver?{' '}
+                <Link component="button" type="button" underline="hover" onClick={() => showDriverSignIn(true)}>Sign in with your phone</Link>
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
                 Receiving a shipment?{' '}
                 <Link component="button" type="button" underline="hover" onClick={onCustomerSignIn}>Open customer tracking</Link>
               </Typography>
             </Stack>
           )}
+          </>}
         </Box>
         <Typography className="auth-legal">© {new Date().getFullYear()} Manzilflow · Logistics, made visible.</Typography>
       </Box>

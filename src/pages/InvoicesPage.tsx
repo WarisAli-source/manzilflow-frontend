@@ -16,7 +16,6 @@ import type {
 } from '../types'
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusChip } from '../components/common'
 import { formatCurrency, formatDate, formatDateTime } from '../utils'
-import { downloadInvoicePdf } from '../invoicePdf'
 
 type Props = { user: AuthUser; invoiceId?: number; onNavigate: (page: string) => void }
 const dateToday = new Date().toISOString().slice(0, 10)
@@ -111,11 +110,12 @@ export default function InvoicesPage({ user, invoiceId, onNavigate }: Props) {
     setError('')
     setNotice('')
     try {
-      const [company, shipment] = await Promise.all([
-        api.company(user.accessToken),
-        api.shipment(target.shipmentId, user.accessToken),
-      ])
-      downloadInvoicePdf(target, company, shipment)
+      const url = URL.createObjectURL(await api.invoicePdf(target.id, user.accessToken))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${target.invoiceNumber}.pdf`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       setNotice(`Downloaded ${target.invoiceNumber}.pdf.`)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Unable to prepare the invoice PDF.')

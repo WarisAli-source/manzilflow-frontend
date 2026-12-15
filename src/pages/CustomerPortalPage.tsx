@@ -11,6 +11,7 @@ import LinkRoundedIcon from '@mui/icons-material/LinkRounded'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import AnnouncementBanner from '../components/AnnouncementBanner'
 import { t } from '../i18n'
 import { api, ApiError } from '../api'
 import type {
@@ -301,6 +302,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
 
   return (
     <Box className="customer-portal">
+      <AnnouncementBanner token={user.accessToken} />
       <Box className="customer-topbar">
         <a href="/customer" className="brand-lockup app-brand">
           <span className="brand-mark"><LocalShippingRoundedIcon /></span>

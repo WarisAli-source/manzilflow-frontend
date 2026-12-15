@@ -42,6 +42,7 @@ const ConcernsPage = lazy(() => import('./pages/ConcernsPage'))
 const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
 const InboundPage = lazy(() => import('./pages/InboundPage'))
+import AnnouncementBanner from './components/AnnouncementBanner'
 const GrowthPage = lazy(() => import('./pages/GrowthPage'))
 const DemoPage = lazy(() => import('./pages/DemoPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
@@ -543,6 +544,7 @@ export default function App() {
           {user.platformOperator && <Alert severity="info" action={<Button color="inherit" size="small" onClick={backToPlatform}>Back to companies</Button>}>
             You are running this company as super admin.
           </Alert>}
+          <AnnouncementBanner token={user.accessToken} />
           <Box className="page-content"><Suspense fallback={<Box className="app-loading">Loading your workspace…</Box>}>{mainContent}</Suspense></Box>
           <Box className="app-footer"><Typography variant="caption">© {new Date().getFullYear()} Manzilflow</Typography><Typography variant="caption">Moving business forward.</Typography></Box>
         </Box>

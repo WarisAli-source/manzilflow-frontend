@@ -197,8 +197,13 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const path = window.location.pathname
     if (path === '/track' || path.startsWith('/track/')) return 'tracking'
+    try {
+      const resume = sessionStorage.getItem('manzilflow.resumePage')
+      if (resume && readAuth()) return resume
+    } catch { /* ignore */ }
     return readAuth()?.role === 'DRIVER' ? 'shipments' : 'dashboard'
   })
+  useEffect(() => { try { sessionStorage.removeItem('manzilflow.resumePage') } catch { /* ignore */ } }, [])
   const [shipmentId, setShipmentId] = useState<number | undefined>()
   const [invoiceId, setInvoiceId] = useState<number | undefined>()
   const [returnId, setReturnId] = useState<number | undefined>()
@@ -529,7 +534,7 @@ export default function App() {
               <Box sx={{ flex: 1 }} />
               {user.role !== 'DRIVER' && <Tooltip title="Track a shipment"><IconButton aria-label="Track a shipment" onClick={() => navigate('track')}><SearchRoundedIcon /></IconButton></Tooltip>}
               {user.role === 'DRIVER' && <ShiftButton token={user.accessToken} />}
-              <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={toggleLang}><TranslateRoundedIcon /></IconButton></Tooltip>
+              <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={() => { try { sessionStorage.setItem('manzilflow.resumePage', activePage) } catch { /* ignore */ } toggleLang() }}><TranslateRoundedIcon /></IconButton></Tooltip>
               <NotificationCenter token={user.accessToken} onSelect={handleStaffNotification} />
               <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
                 <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={toggleColorMode}>

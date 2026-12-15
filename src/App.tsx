@@ -44,6 +44,7 @@ const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
 const InboundPage = lazy(() => import('./pages/InboundPage'))
 import AnnouncementBanner from './components/AnnouncementBanner'
+import ForcePasswordDialog from './components/ForcePasswordDialog'
 const GrowthPage = lazy(() => import('./pages/GrowthPage'))
 const DemoPage = lazy(() => import('./pages/DemoPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
@@ -197,8 +198,13 @@ export default function App() {
   const [activePage, setActivePage] = useState(() => {
     const path = window.location.pathname
     if (path === '/track' || path.startsWith('/track/')) return 'tracking'
+    try {
+      const resume = sessionStorage.getItem('manzilflow.resumePage')
+      if (resume && readAuth()) return resume
+    } catch { /* ignore */ }
     return readAuth()?.role === 'DRIVER' ? 'shipments' : 'dashboard'
   })
+  useEffect(() => { try { sessionStorage.removeItem('manzilflow.resumePage') } catch { /* ignore */ } }, [])
   const [shipmentId, setShipmentId] = useState<number | undefined>()
   const [invoiceId, setInvoiceId] = useState<number | undefined>()
   const [returnId, setReturnId] = useState<number | undefined>()
@@ -550,7 +556,7 @@ export default function App() {
               <Box sx={{ flex: 1 }} />
               {user.role !== 'DRIVER' && <Tooltip title="Track a shipment"><IconButton aria-label="Track a shipment" onClick={() => navigate('track')}><SearchRoundedIcon /></IconButton></Tooltip>}
               {user.role === 'DRIVER' && <ShiftButton token={user.accessToken} />}
-              <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={toggleLang}><TranslateRoundedIcon /></IconButton></Tooltip>
+              <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={() => { try { sessionStorage.setItem('manzilflow.resumePage', activePage) } catch { /* ignore */ } toggleLang() }}><TranslateRoundedIcon /></IconButton></Tooltip>
               <NotificationCenter token={user.accessToken} onSelect={handleStaffNotification} />
               <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
                 <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={toggleColorMode}>
@@ -567,6 +573,17 @@ export default function App() {
             You are running this company as super admin.
           </Alert>}
           {demoBackButton}
+          {user.mustChangePassword && (
+            <ForcePasswordDialog
+              token={user.accessToken}
+              onDone={() => {
+                const updated = { ...user, mustChangePassword: false }
+                setUser(updated)
+                localStorage.setItem('manzilflow.auth', JSON.stringify(updated))
+                setSnackbar('Password updated.')
+              }}
+            />
+          )}
           <AnnouncementBanner token={user.accessToken} />
           <Box className="page-content"><Suspense fallback={<Box className="app-loading">Loading your workspace…</Box>}>{mainContent}</Suspense></Box>
           <Box className="app-footer"><Typography variant="caption">© {new Date().getFullYear()} Manzilflow</Typography><Typography variant="caption">Moving business forward.</Typography></Box>

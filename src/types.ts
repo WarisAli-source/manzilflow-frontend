@@ -19,6 +19,7 @@ export interface AuthUser {
   firstName: string
   lastName: string
   role: Role
+  mustChangePassword?: boolean
   /** True when the platform super admin is working inside this company. */
   platformOperator?: boolean
 }

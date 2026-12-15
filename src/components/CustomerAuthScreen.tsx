@@ -53,7 +53,7 @@ export default function CustomerAuthScreen({
         setChallengeExpiresAt(challenge.expiresAt)
         setCode('')
         setStep('login-code')
-        setMessage(`A sign-in code was sent to ${challenge.phoneNumber}. It expires ${formatDateTime(challenge.expiresAt)}.`)
+        setMessage(`A sign-in code was sent to your email or phone ${challenge.phoneNumber}. It expires ${formatDateTime(challenge.expiresAt)}.`)
       } else if (step === 'login-code') {
         onAuthenticated(await api.customerVerifyLogin({ phoneNumber, code }))
       } else if (step === 'register') {
@@ -64,7 +64,7 @@ export default function CustomerAuthScreen({
         })
         setPhoneNumber(pending.phoneNumber)
         setStep('verify')
-        setMessage(`A verification code was sent to ${pending.phoneNumber}. It expires ${new Date(pending.expiresAt).toLocaleString()}.`)
+        setMessage(`A verification code was sent to your email, or by SMS to ${pending.phoneNumber}. It expires ${new Date(pending.expiresAt).toLocaleString()}.`)
       } else if (step === 'verify') {
         onAuthenticated(await api.customerVerifyPhone({ phoneNumber, code }))
       } else if (step === 'forgot') {
@@ -161,11 +161,11 @@ export default function CustomerAuthScreen({
           <Typography variant="h3" component="h1" className="auth-title">{title}</Typography>
           <Typography color="text.secondary" sx={{ mt: 1, mb: 3.5 }}>
             {step === 'login' ? 'Sign in with the phone number registered for your shipment.'
-              : step === 'login-code' ? `Enter the six-digit code sent to ${phoneNumber}. Expires ${formatDateTime(challengeExpiresAt)}.`
+              : step === 'login-code' ? `Enter the six-digit code sent to your email or ${phoneNumber}. Expires ${formatDateTime(challengeExpiresAt)}.`
                 : step === 'register' ? 'Use the phone number that received your shipment invitation.'
-                  : step === 'verify' ? `Enter the six-digit code sent to ${phoneNumber}.`
+                  : step === 'verify' ? `Enter the six-digit code sent to your email or ${phoneNumber}.`
                     : step === 'forgot' ? 'We will send a reset code if an active account matches this phone number.'
-                      : `Enter the code sent to ${phoneNumber} and choose a new password.`}
+                      : `Enter the code sent to your email or ${phoneNumber} and choose a new password.`}
           </Typography>
           {notice && <Alert severity="info" sx={{ mb: 2 }}>{notice}</Alert>}
           {message && <Alert severity="success" sx={{ mb: 2 }}>{message}</Alert>}
@@ -187,7 +187,8 @@ export default function CustomerAuthScreen({
               {step === 'register' && (
                 <TextField
                   fullWidth
-                  label="Email (optional)"
+                  label="Email (recommended)"
+                  helperText="Your verification and sign-in codes are sent here, free and instantly. Without an email they go by SMS."
                   type="email"
                   autoComplete="email"
                   value={email}

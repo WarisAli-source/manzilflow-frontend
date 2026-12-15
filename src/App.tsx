@@ -1,3 +1,4 @@
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Alert, AppBar, Avatar, Box, Button, CssBaseline, Divider, Drawer, IconButton, List, ListItemButton,
@@ -50,7 +51,7 @@ const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
 import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded'
 import { t, toggleLang } from './i18n'
-import { demoCustomer, demoStaff } from './demo'
+import { DEMO_TOKEN, demoCustomer, demoStaff } from './demo'
 
 const drawerWidth = 252
 function createAppTheme(mode: PaletteMode) {
@@ -367,6 +368,26 @@ export default function App() {
     }
   }
 
+  function backToDemoMenu() {
+    localStorage.removeItem('manzilflow.auth')
+    localStorage.removeItem('manzilflow.customerAuth')
+    setUser(null)
+    setCustomer(null)
+    showDemo(true)
+  }
+
+  const demoBackButton = (user?.accessToken === DEMO_TOKEN || customer?.accessToken === DEMO_TOKEN) ? (
+    <Button
+      variant="contained"
+      color="secondary"
+      startIcon={<ArrowBackRoundedIcon />}
+      onClick={backToDemoMenu}
+      sx={{ position: 'fixed', left: 16, bottom: 16, zIndex: 2000, boxShadow: 6 }}
+    >
+      Back to demo menu
+    </Button>
+  ) : null
+
   function showDemo(show: boolean) {
     setOnDemo(show)
     window.history.replaceState({}, '', show ? '/demo' : '/')
@@ -411,6 +432,7 @@ export default function App() {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
+        {demoBackButton}
         <Suspense fallback={<Box className="app-loading">Loading customer portal…</Box>}>
           {customer ? (
             <CustomerPortalPage
@@ -544,6 +566,7 @@ export default function App() {
           {user.platformOperator && <Alert severity="info" action={<Button color="inherit" size="small" onClick={backToPlatform}>Back to companies</Button>}>
             You are running this company as super admin.
           </Alert>}
+          {demoBackButton}
           <AnnouncementBanner token={user.accessToken} />
           <Box className="page-content"><Suspense fallback={<Box className="app-loading">Loading your workspace…</Box>}>{mainContent}</Suspense></Box>
           <Box className="app-footer"><Typography variant="caption">© {new Date().getFullYear()} Manzilflow</Typography><Typography variant="caption">Moving business forward.</Typography></Box>

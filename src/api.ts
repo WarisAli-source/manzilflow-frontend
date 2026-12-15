@@ -71,6 +71,8 @@ import type {
   VerifyLoginInput,
 } from './types'
 
+import { DEMO_TOKEN, demoResponse } from './demo'
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'http://localhost:8080')
 ).replace(/\/$/, '')
@@ -86,6 +88,14 @@ export class ApiError extends Error {
   }
 }
 
+async function demo<T>(path: string, method = 'GET'): Promise<T> {
+  try {
+    return demoResponse(path, method) as T
+  } catch (caught) {
+    throw new ApiError((caught as Error).message, 403)
+  }
+}
+
 let unauthorizedHandler: (() => void) | null = null
 
 export function setUnauthorizedHandler(handler: () => void): void {
@@ -97,6 +107,7 @@ async function request<T>(
   options: RequestInit = {},
   token?: string,
 ): Promise<T> {
+  if (token === DEMO_TOKEN) return demo<T>(path, options.method)
   const headers = new Headers(options.headers)
   if (!(options.body instanceof FormData) && options.body !== undefined) {
     headers.set('Content-Type', 'application/json')
@@ -134,6 +145,7 @@ async function request<T>(
 }
 
 async function requestFile(path: string, token: string): Promise<Blob> {
+  if (token === DEMO_TOKEN) throw new ApiError('File downloads are not part of the demo.', 403)
   const headers = new Headers({ Authorization: `Bearer ${token}` })
   let response: Response
   try {

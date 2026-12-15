@@ -650,7 +650,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
                 </Grid>
               </CardContent>
             </Card>
-            <Card className="content-card" sx={{ mt: 2.5 }}>
+            {!['DELIVERED', 'CANCELLED'].includes(detail.status) && <Card className="content-card" sx={{ mt: 2.5 }}>
               <Box className="card-heading">
                 <Box>
                   <Typography variant="h6">Live shipment map</Typography>
@@ -675,7 +675,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
                 {trackingError && <Alert severity="warning" sx={{ mb: 1.5 }}>{trackingError}</Alert>}
                 <LiveMap points={shipmentMapPoints} routes={shipmentMapRoutes} height={380} />
               </CardContent>
-            </Card>
+            </Card>}
             {detail.status === 'OUT_FOR_DELIVERY' && <Alert severity="info" sx={{ mt: 2 }}>
               To confirm delivery, upload a delivery proof document, then enter the receiver’s six-digit code when updating the status. The receiver can see their code only in the customer portal.
             </Alert>}

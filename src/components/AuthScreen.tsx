@@ -17,6 +17,7 @@ type Props = {
   notice?: string
   colorMode: 'light' | 'dark'
   onToggleMode: () => void
+  onDemo: () => void
 }
 
 const registerDefaults: RegisterRequest = {
@@ -24,7 +25,7 @@ const registerDefaults: RegisterRequest = {
   firstName: '', lastName: '', email: '', password: '',
 }
 
-export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, colorMode, onToggleMode }: Props) {
+export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, colorMode, onToggleMode, onDemo }: Props) {
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [values, setValues] = useState<RegisterRequest>({ ...registerDefaults })
   const [login, setLogin] = useState({ email: '', password: '' })
@@ -268,6 +269,7 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
                 New to Manzilflow?{' '}
                 <Link component="button" type="button" underline="hover" onClick={() => toggleMode('register')}>Register your company</Link>
               </Typography>
+              <Button variant="outlined" onClick={onDemo}>Explore the demo (no sign-in)</Button>
               <Typography variant="body2" color="text.secondary">
                 Driver?{' '}
                 <Link component="button" type="button" underline="hover" onClick={() => showDriverSignIn(true)}>Sign in with your phone</Link>

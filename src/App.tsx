@@ -42,7 +42,10 @@ const ConcernsPage = lazy(() => import('./pages/ConcernsPage'))
 const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
 const InboundPage = lazy(() => import('./pages/InboundPage'))
+const DemoPage = lazy(() => import('./pages/DemoPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
+
+import { demoCustomer, demoStaff } from './demo'
 
 const drawerWidth = 252
 function createAppTheme(mode: PaletteMode) {
@@ -176,6 +179,7 @@ export default function App() {
   const [customerNotice, setCustomerNotice] = useState('')
   const [platformSession, setPlatformSession] = useState<PlatformSession | null>(() => readPlatformSession())
   const [onPlatform, setOnPlatform] = useState(() => window.location.pathname.startsWith('/platform'))
+  const [onDemo, setOnDemo] = useState(() => window.location.pathname === '/demo')
   const [activePage, setActivePage] = useState(() => {
     const path = window.location.pathname
     if (path === '/track' || path.startsWith('/track/')) return 'tracking'
@@ -339,6 +343,22 @@ export default function App() {
     setSnackbar(serverConfirmed ? 'You have been signed out.' : 'Signed out on this device; server sign-out could not be confirmed.')
   }
 
+  function pickDemo(who: 'admin' | 'driver' | 'customer') {
+    setOnDemo(false)
+    if (who === 'customer') {
+      customerAuthenticated(demoCustomer)
+      window.history.replaceState({}, '', '/customer')
+    } else {
+      authenticated(demoStaff(who === 'driver' ? 'DRIVER' : 'COMPANY_ADMIN'))
+      window.history.replaceState({}, '', '/')
+    }
+  }
+
+  function showDemo(show: boolean) {
+    setOnDemo(show)
+    window.history.replaceState({}, '', show ? '/demo' : '/')
+  }
+
   const trackPathMatch = window.location.pathname.match(/^\/track\/([^/]+)\/?$/)
   const isPublicTracking = activePage === 'tracking' || Boolean(trackPathMatch)
   const trackingNumber = trackPathMatch ? decodeURIComponent(trackPathMatch[1]) : ''
@@ -349,6 +369,16 @@ export default function App() {
         <CssBaseline />
         <Suspense fallback={<Box className="app-loading">Loading shipment tracking…</Box>}>
           <TrackingPage key={trackingNumber || 'tracking'} initialNumber={trackingNumber} onExit={() => navigate(customer ? 'customer' : user ? 'dashboard' : 'auth')} mode={mode} onToggleMode={toggleColorMode} />
+        </Suspense>
+      </ThemeProvider>
+    )
+  }
+  if (onDemo) {
+    return (
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Suspense fallback={<Box className="app-loading">Loading the demo…</Box>}>
+          <DemoPage onPick={pickDemo} onExit={() => showDemo(false)} />
         </Suspense>
       </ThemeProvider>
     )
@@ -400,7 +430,7 @@ export default function App() {
     return <ThemeProvider theme={theme}><CssBaseline /><Suspense fallback={<Box className="app-loading">Loading Manzilflow…</Box>}>
       {authAudience === 'customer'
         ? <CustomerAuthScreen onAuthenticated={customerAuthenticated} onCompanySignIn={openCompanySignIn} notice={customerNotice} colorMode={mode} onToggleMode={toggleColorMode} />
-        : <AuthScreen onAuthenticated={authenticated} onCustomerSignIn={openCustomerSignIn} notice={snackbar} colorMode={mode} onToggleMode={toggleColorMode} />}
+        : <AuthScreen onAuthenticated={authenticated} onCustomerSignIn={openCustomerSignIn} onDemo={() => showDemo(true)} notice={snackbar} colorMode={mode} onToggleMode={toggleColorMode} />}
     </Suspense></ThemeProvider>
   }
 

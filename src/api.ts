@@ -180,6 +180,12 @@ export const api = {
     request<void>('/auth/driver/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),
   driverVerify: (phoneNumber: string, code: string) =>
     request<AuthUser>('/auth/driver/verify', { method: 'POST', body: jsonBody({ phoneNumber, code }) }),
+  raw: <T>(method: string, path: string, body: unknown, token: string) =>
+    request<T>(path, { method, body: body === undefined ? undefined : jsonBody(body) }, token),
+  exportCsv: (kind: string, token: string) => requestFile(`/export/${kind}`, token),
+  importCsv: (kind: string, file: File, token: string) =>
+    request<{ imported: number; errors: string[] }>(`/import/${kind}`, { method: 'POST', body: fileBody(file) }, token),
+  uploadLogo: (file: File, token: string) => request<unknown>('/company/logo', { method: 'POST', body: fileBody(file) }, token),
   invoicePdf: (id: number, token: string) => requestFile(`/invoices/${id}/pdf`, token),
   platformRequestCode: (phoneNumber: string) =>
     request<void>('/platform/auth/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),

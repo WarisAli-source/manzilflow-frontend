@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, Grid, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography,
-} from '@mui/material'
+  Divider, Grid, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography, Rating } from '@mui/material'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
@@ -12,6 +11,7 @@ import LinkRoundedIcon from '@mui/icons-material/LinkRounded'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import { t } from '../i18n'
 import { api, ApiError } from '../api'
 import type {
   Concern, ConcernCategory, CustomerAuthUser, CustomerReturn, CustomerReturnInput,
@@ -55,6 +55,23 @@ const returnStatusLabels: Record<CustomerReturnStatus, string> = {
   RECEIVED: 'Received',
 }
 const returnReasons: CustomerReturnReason[] = ['DAMAGED', 'DEFECTIVE', 'OTHER']
+
+function RateDelivery({ id, token }: { id: number; token: string }) {
+  const [driverStars, setDriver] = useState<number | null>(5)
+  const [deliveryStars, setDelivery] = useState<number | null>(5)
+  const [comment, setComment] = useState('')
+  const [message, setMessage] = useState('')
+  return <Box sx={{ mt: 2 }}>
+    <Typography variant="h6">{t('Rate your delivery')}</Typography>
+    <Stack direction="row" spacing={3} sx={{ my: 1 }}>
+      <Box><Typography variant="caption">Driver</Typography><br /><Rating value={driverStars} onChange={(_, v) => setDriver(v)} /></Box>
+      <Box><Typography variant="caption">Delivery</Typography><br /><Rating value={deliveryStars} onChange={(_, v) => setDelivery(v)} /></Box>
+    </Stack>
+    <TextField fullWidth size="small" label="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} sx={{ mb: 1 }} />
+    <Button variant="outlined" disabled={!driverStars || !deliveryStars} onClick={() => api.raw('POST', `/customer/shipments/${id}/rating`, { driverStars, deliveryStars, comment }, token).then(() => setMessage('Thank you for rating!')).catch((e: unknown) => setMessage(e instanceof ApiError ? e.message : 'Could not save.'))}>Submit rating</Button>
+    {message && <Alert severity="info" sx={{ mt: 1 }}>{message}</Alert>}
+  </Box>
+}
 
 export default function CustomerPortalPage({ user, invitationToken, onLogout, colorMode, onToggleMode }: Props) {
   const [shipments, setShipments] = useState<CustomerShipment[]>([])
@@ -408,7 +425,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
                         <Grid size={{ xs: 12, sm: 6 }}><Typography className="eyebrow">ESTIMATED DELIVERY</Typography><Typography sx={{ mt: 0.5 }}>{formatDate(shipment.estimatedDeliveryDate)}</Typography></Grid>
                       </Grid>
                       <Divider sx={{ my: 2.5 }} />
-                      
+                      {shipment.status === 'DELIVERED' && <RateDelivery id={shipment.id} token={user.accessToken} />}
                       <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 1.5 }}>
                         <Box><Typography variant="h6">Shipment timeline</Typography><Typography variant="body2" color="text.secondary">Status updates recorded for this shipment.</Typography></Box>
                         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>

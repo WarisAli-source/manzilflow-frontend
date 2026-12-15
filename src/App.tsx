@@ -42,9 +42,13 @@ const ConcernsPage = lazy(() => import('./pages/ConcernsPage'))
 const ReturnsPage = lazy(() => import('./pages/ReturnsPage'))
 const DispatchMapPage = lazy(() => import('./pages/DispatchMapPage'))
 const InboundPage = lazy(() => import('./pages/InboundPage'))
+const GrowthPage = lazy(() => import('./pages/GrowthPage'))
 const DemoPage = lazy(() => import('./pages/DemoPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 
+import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
+import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded'
+import { t, toggleLang } from './i18n'
 import { demoCustomer, demoStaff } from './demo'
 
 const drawerWidth = 252
@@ -83,6 +87,13 @@ function createAppTheme(mode: PaletteMode) {
   })
 }
 
+function ShiftButton({ token }: { token: string }) {
+  const [on, setOn] = useState<boolean | null>(null)
+  useEffect(() => { api.raw<{ onShift: boolean }>('GET', '/shifts/current', undefined, token).then((r) => setOn(r.onShift)).catch(() => setOn(null)) }, [token])
+  if (on === null) return null
+  return <Button size="small" variant={on ? 'outlined' : 'contained'} onClick={() => api.raw('POST', on ? '/shifts/end' : '/shifts/start', undefined, token).then(() => setOn(!on)).catch(() => undefined)}>{t(on ? 'End shift' : 'Start shift')}</Button>
+}
+
 function readColorMode(): PaletteMode {
   try {
     return localStorage.getItem('manzilflow.colorMode') === 'dark' ? 'dark' : 'light'
@@ -101,6 +112,7 @@ const navItems: NavItem[] = [
   { id: 'returns', label: 'Customer returns', icon: ReplayOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER', 'DRIVER'], group: 'WORKSPACE' },
   { id: 'inbound', label: 'Inbound receiving', icon: MoveToInboxOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'WORKSPACE' },
   { id: 'track', label: 'Track shipment', icon: SearchRoundedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
+  { id: 'growth', label: 'Business tools', icon: BuildOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'users', label: 'Team members', icon: PeopleAltOutlinedIcon, roles: ['COMPANY_ADMIN'], group: 'MANAGE' },
   { id: 'drivers', label: 'Drivers', icon: LocalShippingOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
   { id: 'vehicles', label: 'Vehicles', icon: DirectionsCarOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'MANAGE' },
@@ -446,6 +458,8 @@ export default function App() {
         ? <InvoicesPage key={invoiceId ?? 'list'} user={user} invoiceId={invoiceId} onNavigate={navigate} />
         : activePage === 'returns'
           ? <ReturnsPage key={returnId ?? 'list'} user={user} initialReturnId={returnId} />
+        : activePage === 'growth'
+          ? <GrowthPage user={user} />
         : activePage === 'track'
           ? <Suspense fallback={<Box className="app-loading">Loading shipment tracking…</Box>}><TrackingPage embedded mode={mode} onToggleMode={toggleColorMode} /></Suspense>
         : activePage === 'inbound'
@@ -470,13 +484,13 @@ export default function App() {
           const items = allowedNavigation.filter((item) => item.group === group)
           if (!items.length) return null
           return <Box key={group} sx={{ mb: 2.5 }}>
-            <Typography className="nav-section-label">{group}</Typography>
+            <Typography className="nav-section-label">{t(group)}</Typography>
             <List disablePadding>
               {items.map((item) => {
                 const Icon = item.icon
                 const selected = activePage === item.id || (item.id === 'shipments' && Boolean(shipmentId)) || (item.id === 'returns' && Boolean(returnId))
                 return <ListItemButton key={item.id} selected={selected} className="nav-item" onClick={() => navigate(item.id)}>
-                  <ListItemIcon><Icon fontSize="small" /></ListItemIcon><ListItemText primary={item.label} />
+                  <ListItemIcon><Icon fontSize="small" /></ListItemIcon><ListItemText primary={t(item.label)} />
                 </ListItemButton>
               })}
             </List>
@@ -512,6 +526,8 @@ export default function App() {
               </Box>
               <Box sx={{ flex: 1 }} />
               {user.role !== 'DRIVER' && <Tooltip title="Track a shipment"><IconButton aria-label="Track a shipment" onClick={() => navigate('track')}><SearchRoundedIcon /></IconButton></Tooltip>}
+              {user.role === 'DRIVER' && <ShiftButton token={user.accessToken} />}
+              <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={toggleLang}><TranslateRoundedIcon /></IconButton></Tooltip>
               <NotificationCenter token={user.accessToken} onSelect={handleStaffNotification} />
               <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
                 <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={toggleColorMode}>
@@ -534,7 +550,7 @@ export default function App() {
           <MenuItem disabled><Box><Typography variant="body2" sx={{ fontWeight: 700 }}>{user.firstName} {user.lastName}</Typography><Typography variant="caption" color="text.secondary">{displayEmail(user.email)}</Typography></Box></MenuItem>
           <Divider />
           {user.role !== 'DRIVER' && <MenuItem onClick={() => navigate('company')}><BusinessOutlinedIcon fontSize="small" sx={{ mr: 1.5 }} />Company profile</MenuItem>}
-          <MenuItem onClick={() => void logout()}><LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />Sign out</MenuItem>
+          <MenuItem onClick={() => void logout()}><LogoutRoundedIcon fontSize="small" sx={{ mr: 1.5 }} />{t('Sign out')}</MenuItem>
         </Menu>
         <Snackbar open={Boolean(snackbar)} autoHideDuration={4500} onClose={() => setSnackbar('')} message={snackbar} />
       </Box>

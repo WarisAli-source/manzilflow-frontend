@@ -9,6 +9,7 @@ import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
 import { api, ApiError } from '../api'
 import type { AuthUser, LoginChallenge, RegisterRequest } from '../types'
+import { t, toggleLang } from '../i18n'
 import { formatDateTime } from '../utils'
 
 type Props = {
@@ -197,7 +198,7 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
           </> : <>
           <Typography className="auth-eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'GET STARTED'}</Typography>
           <Typography variant="h3" component="h1" className="auth-title">
-            {mode === 'login' ? 'Sign in to your account' : 'Create your workspace'}
+            {mode === 'login' ? t('Sign in to your account') : 'Create your workspace'}
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 1, mb: 3.5 }}>
             {mode === 'login'
@@ -269,6 +270,7 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
                 New to Manzilflow?{' '}
                 <Link component="button" type="button" underline="hover" onClick={() => toggleMode('register')}>Register your company</Link>
               </Typography>
+              <Button size="small" onClick={toggleLang}>{t('Language')}: English / हिन्दी</Button>
               <Button variant="outlined" onClick={onDemo}>Explore the demo (no sign-in)</Button>
               <Typography variant="body2" color="text.secondary">
                 Driver?{' '}

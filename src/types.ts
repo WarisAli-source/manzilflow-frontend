@@ -178,6 +178,8 @@ export interface TrackingInfo {
   timeline: TrackingTimelineEntry[]
   latestLocation?: DriverLocation | null
   locationHistory?: DriverLocation[]
+  companyName?: string
+  brandColor?: string | null
 }
 
 export interface DriverLocation {

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-  Divider, Grid, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography,
-} from '@mui/material'
+  Divider, Grid, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography, Rating } from '@mui/material'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
@@ -12,18 +11,18 @@ import LinkRoundedIcon from '@mui/icons-material/LinkRounded'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
+import { t } from '../i18n'
 import { api, ApiError } from '../api'
 import type {
   Concern, ConcernCategory, CustomerAuthUser, CustomerReturn, CustomerReturnInput,
   CustomerReturnLocation, CustomerReturnReason, CustomerReturnStatus, CustomerShipment,
-  CreateConcernInput, ConcernAttachment, InAppNotification, TrackingInfo,
+  CreateConcernInput, ConcernAttachment, InAppNotification,
 } from '../types'
 import { EmptyState, LoadingState, PageHeader } from '../components/common'
-import { formatDate, formatDateTime, isLocationStale } from '../utils'
+import { formatDate, formatDateTime } from '../utils'
 import ConcernTimeline from '../components/ConcernTimeline'
 import ConcernAttachments from '../components/ConcernAttachments'
 import NotificationCenter from '../components/NotificationCenter'
-import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
 
 type Props = {
   user: CustomerAuthUser
@@ -57,12 +56,27 @@ const returnStatusLabels: Record<CustomerReturnStatus, string> = {
 }
 const returnReasons: CustomerReturnReason[] = ['DAMAGED', 'DEFECTIVE', 'OTHER']
 
+function RateDelivery({ id, token }: { id: number; token: string }) {
+  const [driverStars, setDriver] = useState<number | null>(5)
+  const [deliveryStars, setDelivery] = useState<number | null>(5)
+  const [comment, setComment] = useState('')
+  const [message, setMessage] = useState('')
+  return <Box sx={{ mt: 2 }}>
+    <Typography variant="h6">{t('Rate your delivery')}</Typography>
+    <Stack direction="row" spacing={3} sx={{ my: 1 }}>
+      <Box><Typography variant="caption">Driver</Typography><br /><Rating value={driverStars} onChange={(_, v) => setDriver(v)} /></Box>
+      <Box><Typography variant="caption">Delivery</Typography><br /><Rating value={deliveryStars} onChange={(_, v) => setDelivery(v)} /></Box>
+    </Stack>
+    <TextField fullWidth size="small" label="Comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} sx={{ mb: 1 }} />
+    <Button variant="outlined" disabled={!driverStars || !deliveryStars} onClick={() => api.raw('POST', `/customer/shipments/${id}/rating`, { driverStars, deliveryStars, comment }, token).then(() => setMessage('Thank you for rating!')).catch((e: unknown) => setMessage(e instanceof ApiError ? e.message : 'Could not save.'))}>Submit rating</Button>
+    {message && <Alert severity="info" sx={{ mt: 1 }}>{message}</Alert>}
+  </Box>
+}
+
 export default function CustomerPortalPage({ user, invitationToken, onLogout, colorMode, onToggleMode }: Props) {
   const [shipments, setShipments] = useState<CustomerShipment[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [shipment, setShipment] = useState<CustomerShipment | null>(null)
-  const [shipmentTracking, setShipmentTracking] = useState<TrackingInfo | null>(null)
-  const [trackingError, setTrackingError] = useState('')
   const [concerns, setConcerns] = useState<Concern[]>([])
   const [customerReturns, setCustomerReturns] = useState<CustomerReturn[]>([])
   const [selectedReturn, setSelectedReturn] = useState<CustomerReturn | null>(null)
@@ -106,18 +120,10 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
 
   const loadShipment = useCallback(async (id: number) => {
     setDetailLoading(true)
-    setTrackingError('')
     try {
       const detail = await api.customerShipment(id, user.accessToken)
       setShipment(detail)
-      try {
-        setShipmentTracking(await api.customerShipmentTracking(id, user.accessToken))
-      } catch (caught) {
-        setShipmentTracking(null)
-        setTrackingError(caught instanceof ApiError ? caught.message : 'Live location is temporarily unavailable.')
-      }
     } catch (caught) {
-      setShipmentTracking(null)
       setError(caught instanceof ApiError ? caught.message : 'Unable to load shipment details.')
     } finally {
       setDetailLoading(false)
@@ -286,28 +292,6 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
     ? customerReturns.find((item) => item.shipmentId === shipment.id)
     : undefined
 
-  const shipmentMapPoints = useMemo<LiveMapPoint[]>(() => {
-    const latest = shipmentTracking?.latestLocation
-    if (!latest || !shipment) return []
-    return [{
-      id: String(shipment.id),
-      title: shipment.shipmentNumber,
-      subtitle: shipmentStatusLabels[shipment.status] ?? shipment.status.replaceAll('_', ' '),
-      latitude: latest.latitude,
-      longitude: latest.longitude,
-      recordedAt: latest.recordedAt,
-      estimatedArrivalAt: latest.estimatedArrivalAt,
-      stale: isLocationStale(latest.recordedAt),
-    }]
-  }, [shipment, shipmentTracking])
-
-  const shipmentMapRoutes = useMemo<LiveMapRoute[]>(() => {
-    const locations = shipmentTracking?.locationHistory ?? []
-    return locations.length > 1
-      ? [{ id: String(shipment?.id ?? 'shipment'), positions: [...locations].reverse().map(({ latitude, longitude }) => [latitude, longitude]) }]
-      : []
-  }, [shipment?.id, shipmentTracking])
-
   async function handleLinkSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     await linkShipment(linkToken)
@@ -441,10 +425,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
                         <Grid size={{ xs: 12, sm: 6 }}><Typography className="eyebrow">ESTIMATED DELIVERY</Typography><Typography sx={{ mt: 0.5 }}>{formatDate(shipment.estimatedDeliveryDate)}</Typography></Grid>
                       </Grid>
                       <Divider sx={{ my: 2.5 }} />
-                      <Typography variant="h6" sx={{ mb: 1.5 }}>Live shipment map</Typography>
-                      {trackingError && <Alert severity="warning" sx={{ mb: 1.5 }}>{trackingError}</Alert>}
-                      <LiveMap points={shipmentMapPoints} routes={shipmentMapRoutes} height={340} />
-                      <Divider sx={{ my: 2.5 }} />
+                      {shipment.status === 'DELIVERED' && <RateDelivery id={shipment.id} token={user.accessToken} />}
                       <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 1.5 }}>
                         <Box><Typography variant="h6">Shipment timeline</Typography><Typography variant="body2" color="text.secondary">Status updates recorded for this shipment.</Typography></Box>
                         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>

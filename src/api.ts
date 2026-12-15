@@ -71,6 +71,8 @@ import type {
   VerifyLoginInput,
 } from './types'
 
+import { DEMO_TOKEN, demoResponse } from './demo'
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '' : 'http://localhost:8080')
 ).replace(/\/$/, '')
@@ -86,6 +88,14 @@ export class ApiError extends Error {
   }
 }
 
+async function demo<T>(path: string, method = 'GET'): Promise<T> {
+  try {
+    return demoResponse(path, method) as T
+  } catch (caught) {
+    throw new ApiError((caught as Error).message, 403)
+  }
+}
+
 let unauthorizedHandler: (() => void) | null = null
 
 export function setUnauthorizedHandler(handler: () => void): void {
@@ -97,6 +107,7 @@ async function request<T>(
   options: RequestInit = {},
   token?: string,
 ): Promise<T> {
+  if (token === DEMO_TOKEN) return demo<T>(path, options.method)
   const headers = new Headers(options.headers)
   if (!(options.body instanceof FormData) && options.body !== undefined) {
     headers.set('Content-Type', 'application/json')
@@ -134,6 +145,7 @@ async function request<T>(
 }
 
 async function requestFile(path: string, token: string): Promise<Blob> {
+  if (token === DEMO_TOKEN) throw new ApiError('File downloads are not part of the demo.', 403)
   const headers = new Headers({ Authorization: `Bearer ${token}` })
   let response: Response
   try {
@@ -168,6 +180,12 @@ export const api = {
     request<void>('/auth/driver/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),
   driverVerify: (phoneNumber: string, code: string) =>
     request<AuthUser>('/auth/driver/verify', { method: 'POST', body: jsonBody({ phoneNumber, code }) }),
+  raw: <T>(method: string, path: string, body: unknown, token: string) =>
+    request<T>(path, { method, body: body === undefined ? undefined : jsonBody(body) }, token),
+  exportCsv: (kind: string, token: string) => requestFile(`/export/${kind}`, token),
+  importCsv: (kind: string, file: File, token: string) =>
+    request<{ imported: number; errors: string[] }>(`/import/${kind}`, { method: 'POST', body: fileBody(file) }, token),
+  uploadLogo: (file: File, token: string) => request<unknown>('/company/logo', { method: 'POST', body: fileBody(file) }, token),
   invoicePdf: (id: number, token: string) => requestFile(`/invoices/${id}/pdf`, token),
   platformRequestCode: (phoneNumber: string) =>
     request<void>('/platform/auth/request-otp', { method: 'POST', body: jsonBody({ phoneNumber }) }),

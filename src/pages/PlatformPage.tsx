@@ -218,6 +218,7 @@ function Console({ session, onOpenWorkspace }: { session: PlatformSession; onOpe
   return (
     <Stack spacing={1.5}>
       {alert}
+      <Overview token={token} />
       <Button variant="contained" size="large" onClick={() => setAdding(true)}>New company</Button>
       <TextField label="Search companies" value={search} onChange={(event) => setSearch(event.target.value)} />
       {!matches && !error && <CircularProgress sx={{ alignSelf: 'center' }} />}
@@ -237,6 +238,36 @@ function Console({ session, onOpenWorkspace }: { session: PlatformSession; onOpe
       ))}
     </Stack>
   )
+}
+
+type OverviewItem = { id: number; name: string; active: boolean; planName: string; monthlyPrice: number | null; maxDrivers: number | null; maxShipmentsPerMonth: number | null; activeDrivers: number; shipmentsLast30Days: number; dormant: boolean }
+type OverviewData = { companies: number; activeCompanies: number; dormantCompanies: number; shipmentsLast30Days: number; monthlyRecurring: number; items: OverviewItem[] }
+
+function Overview({ token }: { token: string }) {
+  const [data, setData] = useState<OverviewData | null>(null)
+  const [note, setNote] = useState('')
+  const load = useCallback(() => { api.raw<OverviewData>('GET', '/platform/companies/overview', undefined, token).then(setData).catch(() => setNote('Overview unavailable.')) }, [token])
+  useEffect(() => { load() }, [load])
+  async function plan(item: OverviewItem) {
+    const name = window.prompt('Plan name', item.planName); if (!name) return
+    const drivers = window.prompt('Max active drivers (blank = unlimited)', item.maxDrivers?.toString() ?? '')
+    const shipments = window.prompt('Max shipments per month (blank = unlimited)', item.maxShipmentsPerMonth?.toString() ?? '')
+    const price = window.prompt('Monthly price', item.monthlyPrice?.toString() ?? '0')
+    try {
+      await api.raw('PUT', `/platform/companies/${item.id}/plan`, { planName: name, maxDrivers: drivers ? Number(drivers) : null, maxShipmentsPerMonth: shipments ? Number(shipments) : null, monthlyPrice: price ? Number(price) : null }, token)
+      load()
+    } catch (caught) { setNote(caught instanceof ApiError ? caught.message : 'Could not save the plan.') }
+  }
+  if (!data) return note ? <Alert severity="warning">{note}</Alert> : null
+  return <Card><CardContent>
+    <Typography variant="subtitle2" sx={{ mb: 1 }}>Business overview</Typography>
+    <Typography variant="body2">{data.activeCompanies} active of {data.companies} companies · {data.shipmentsLast30Days} shipments in 30 days · Monthly recurring ₹{data.monthlyRecurring}</Typography>
+    {data.dormantCompanies > 0 && <Alert severity="warning" sx={{ my: 1 }}>{data.dormantCompanies} active company(ies) created no shipments in 30 days: {data.items.filter((i) => i.dormant).map((i) => i.name).join(', ')}</Alert>}
+    {note && <Alert severity="error" sx={{ my: 1 }}>{note}</Alert>}
+    {data.items.map((item) => <Stack key={item.id} direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', py: 0.5 }}>
+      <Typography variant="body2">{item.name} · {item.planName} · {item.activeDrivers}/{item.maxDrivers ?? '∞'} drivers · {item.shipmentsLast30Days}/{item.maxShipmentsPerMonth ?? '∞'} shipments</Typography>
+      <Button size="small" onClick={() => void plan(item)}>Plan</Button></Stack>)}
+  </CardContent></Card>
 }
 
 type Row = { id: number; title: string; subtitle: string; active: boolean }

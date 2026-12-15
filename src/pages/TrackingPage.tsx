@@ -105,6 +105,7 @@ export default function TrackingPage({ initialNumber = '', onExit, mode, onToggl
       {tracking && (
         <Card className="tracking-result">
           <CardContent>
+            {tracking.companyName && <Typography variant="body2" sx={{ mb: 1, fontWeight: 700, color: tracking.brandColor ?? 'inherit' }}>{tracking.companyName}</Typography>}
             <Box className="tracking-result-head">
               <Box><Typography className="eyebrow">TRACKING NUMBER</Typography><Typography variant="h5" sx={{ fontWeight: 700 }}>{tracking.shipmentNumber}</Typography></Box>
               <Box className="tracking-current"><span className="pulse-dot" /><Box><Typography variant="caption">CURRENT STATUS</Typography><Typography sx={{ fontWeight: 700 }}>{readable[tracking.currentStatus] ?? tracking.currentStatus.replaceAll('_', ' ')}</Typography></Box></Box>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { CodTab, LabelsTab, NdrTab, RateCardsTab } from './OpsTabs'
 import {
   Alert, Box, Button, Card, CardContent, Rating, Stack, Tab, Table, TableBody, TableCell, TableHead,
   TableRow, Tabs, TextField, Typography,
@@ -159,8 +160,9 @@ export function RatingsPanel({ token }: { token: string }) {
 
 export default function GrowthPage({ user }: { user: AuthUser }) {
   const admin = user.role === 'COMPANY_ADMIN'
-  const tabs = ['Reminders', 'Address book', 'Fleet costs', 'Claims', 'Statements', 'Earnings', 'Ratings', 'Import / export', 'Branding']
-  const [tab, setTab] = useState(0)
+  const tabs = ['Reminders', 'Address book', 'Fleet costs', 'Claims', 'Statements', 'Earnings', 'Ratings', 'Import / export', 'Branding', 'Failed deliveries', 'COD ledger', 'Rate cards', 'Labels']
+  const [tab, setTabState] = useState(() => { try { return Math.min(Number(sessionStorage.getItem('manzilflow.growthTab') ?? 0) || 0, 12) } catch { return 0 } })
+  const setTab = (value: number) => { setTabState(value); try { sessionStorage.setItem('manzilflow.growthTab', String(value)) } catch { /* ignore */ } }
   const token = user.accessToken
   const content = [
     <Reminders token={token} />, <AddressBook token={token} />, <FleetCosts token={token} />, <ClaimsTab token={token} admin={admin} />,
@@ -169,6 +171,7 @@ export default function GrowthPage({ user }: { user: AuthUser }) {
     <MonthTab token={token} path="/earnings" columns={[{ key: 'driverName', label: 'Driver' }, { key: 'shifts', label: 'Shifts' }, { key: 'hoursWorked', label: 'Hours' }, { key: 'deliveredTrips', label: 'Trips' }, { key: 'earnings', label: 'Earnings', format: (r) => money(r.earnings) }]}
       extra={admin && <Button size="small" onClick={async () => { const rate = window.prompt('Pay per delivered trip?'); if (rate) await api.raw('PUT', '/earnings/rate', { rate: Number(rate) }, token) }}>Set pay per trip</Button>} />,
     <RatingsPanel token={token} />, <ImportExport token={token} admin={admin} />, <Branding token={token} />,
+    <NdrTab token={token} />, <CodTab token={token} />, <RateCardsTab token={token} admin={admin} />, <LabelsTab token={token} />,
   ]
   return <Box>
     <PageHeader title={t('Business tools')} description="Everyday tools beyond shipments." />

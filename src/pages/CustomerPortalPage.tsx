@@ -12,6 +12,7 @@ import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined'
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
 import AnnouncementBanner from '../components/AnnouncementBanner'
+import { lazy, Suspense } from 'react'
 import { t } from '../i18n'
 import { api, ApiError } from '../api'
 import type {
@@ -24,6 +25,8 @@ import { formatDate, formatDateTime } from '../utils'
 import ConcernTimeline from '../components/ConcernTimeline'
 import ConcernAttachments from '../components/ConcernAttachments'
 import NotificationCenter from '../components/NotificationCenter'
+
+const GoCustomerPage = lazy(() => import('./GoCustomerPage'))
 
 type Props = {
   user: CustomerAuthUser
@@ -75,6 +78,7 @@ function RateDelivery({ id, token }: { id: number; token: string }) {
 }
 
 export default function CustomerPortalPage({ user, invitationToken, onLogout, colorMode, onToggleMode }: Props) {
+  const [showGo, setShowGo] = useState(false)
   const [shipments, setShipments] = useState<CustomerShipment[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [shipment, setShipment] = useState<CustomerShipment | null>(null)
@@ -300,6 +304,10 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
 
   if (loading) return <Box className="customer-portal"><LoadingState label="Loading your shipments…" /></Box>
 
+  if (showGo) {
+    return <Suspense fallback={<LoadingState label="Opening ManzilFlow Go…" />}><GoCustomerPage token={user.accessToken} onBack={() => setShowGo(false)} /></Suspense>
+  }
+
   return (
     <Box className="customer-portal">
       <AnnouncementBanner token={user.accessToken} />
@@ -309,6 +317,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
           <span>manzil<span className="brand-accent">flow</span></span>
         </a>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Button size="small" variant="contained" onClick={() => setShowGo(true)}>Book a delivery (Go)</Button>
           <Typography variant="body2" color="text.secondary">{user.phoneNumber}</Typography>
           <NotificationCenter token={user.accessToken} onSelect={handleNotificationSelect} />
           <Tooltip title="Refresh shipment status and delivery code">

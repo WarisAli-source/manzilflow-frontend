@@ -1,0 +1,47 @@
+export type GoStatus = 'REQUESTED' | 'ASSIGNED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED'
+
+export interface GoOrder {
+  id: number
+  status: GoStatus
+  vehicleType: string
+  pickupAddress: string
+  pickupLat: number
+  pickupLng: number
+  dropAddress: string
+  dropLat: number
+  dropLng: number
+  itemDescription?: string | null
+  receiverName: string
+  receiverPhone: string
+  distanceKm: number
+  fare: number
+  paymentMode: string
+  deliveryCode?: string | null
+  customerPhone: string
+  driverName?: string | null
+  driverPhone?: string | null
+  driverLat?: number | null
+  driverLng?: number | null
+  driverLocationAt?: string | null
+  createdAt: string
+  assignedAt?: string | null
+  pickedUpAt?: string | null
+  deliveredAt?: string | null
+  cancelReason?: string | null
+  rating?: number | null
+}
+
+export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
+export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number }
+export interface GoDriverOption { id: number; name: string; phoneNumber: string; company: string }
+
+export const goStatusLabels: Record<GoStatus, string> = {
+  REQUESTED: 'Finding a driver',
+  ASSIGNED: 'Driver on the way to pickup',
+  PICKED_UP: 'On the way to drop',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
+}
+
+export const goVehicleLabels: Record<string, string> = { BIKE: 'Bike', AUTO: 'Auto', MINI_TRUCK: 'Mini truck' }
+export const money = (value: number) => `₹${Number(value).toFixed(0)}`

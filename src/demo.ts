@@ -43,10 +43,26 @@ const customerShipments = shipments.slice(0, 3).map((item) => ({ ...item, delive
 export const demoStaff = (role: 'COMPANY_ADMIN' | 'DRIVER') => ({ accessToken: DEMO_TOKEN, companyId: 1, email: 'demo@manzilflow.example', firstName: role === 'DRIVER' ? 'Ravi' : 'Demo', lastName: role === 'DRIVER' ? 'Kumar' : 'Admin', role })
 export const demoCustomer = { accessToken: DEMO_TOKEN, phoneNumber: '+919876500011', role: 'CUSTOMER' as const }
 
+const goQuote = [
+  { vehicleType: 'BIKE', distanceKm: 6.4, fare: 71 },
+  { vehicleType: 'AUTO', distanceKm: 6.4, fare: 117 },
+  { vehicleType: 'MINI_TRUCK', distanceKm: 6.4, fare: 310 },
+]
+const goDemoOrder = {
+  id: 1, status: 'PICKED_UP', vehicleType: 'BIKE', pickupAddress: 'Connaught Place, New Delhi', pickupLat: 28.6315, pickupLng: 77.2167,
+  dropAddress: 'India Gate, New Delhi', dropLat: 28.6129, dropLng: 77.2295, itemDescription: 'Documents', receiverName: 'Anita Sharma',
+  receiverPhone: '+919876500022', distanceKm: 3.4, fare: 67, paymentMode: 'CASH', deliveryCode: '482913', customerPhone: '+919876500011',
+  driverName: 'Ravi Kumar', driverPhone: '+919876500033', driverLat: 28.6228, driverLng: 77.2231, driverLocationAt: new Date().toISOString(),
+  createdAt: new Date(Date.now() - 3600_000).toISOString(), assignedAt: null, pickedUpAt: null, deliveredAt: null, cancelReason: null, rating: null,
+}
+
 export function demoResponse(path: string, method: string): unknown {
   const route = path.split('?')[0]
   if (route === '/auth/logout' || route.endsWith('/read') || route.endsWith('/read-all')) return undefined
+  if (route === '/go/quote') return goQuote
   if (method !== 'GET') throw new Error('This is a demo, so changes are not saved.')
+  if (route === '/go/orders') return [goDemoOrder]
+  if (route === '/go/driver/jobs') return [{ ...goDemoOrder, deliveryCode: null, status: 'ASSIGNED' }]
   const id = Number(route.match(/\/(\d+)(\/|$)/)?.[1])
   const byId = <T extends { id: number }>(list: T[]) => list.find((item) => item.id === id) ?? list[0]
   if (route === '/company') return company

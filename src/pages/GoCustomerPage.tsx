@@ -4,6 +4,8 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded'
 import { api } from '../api'
 import GoMap from '../components/GoMap'
+import AddressSearch from '../components/AddressSearch'
+import { reversePlace } from '../places'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder, type GoQuoteLine } from '../go'
 import { formatDateTime } from '../utils'
 
@@ -82,8 +84,13 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
 
   function pickOnMap(lat: number, lng: number) {
     const pin = { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) }
-    if (!pickup) setPickup(pin)
-    else if (!drop) setDrop(pin)
+    if (!pickup) {
+      setPickup(pin)
+      if (!pickupAddress.trim()) void reversePlace(pin.lat, pin.lng).then((name) => name && setPickupAddress((current) => current || name))
+    } else if (!drop) {
+      setDrop(pin)
+      if (!dropAddress.trim()) void reversePlace(pin.lat, pin.lng).then((name) => name && setDropAddress((current) => current || name))
+    }
   }
 
   function useMyLocation() {
@@ -128,8 +135,8 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
             <Button size="small" onClick={() => { setPickup(null); setDrop(null); setQuote([]) }}>Reset pins</Button>
           </Stack>
           <Stack spacing={2}>
-            <TextField label="Pickup address" value={pickupAddress} onChange={(e) => setPickupAddress(e.target.value)} />
-            <TextField label="Drop address" value={dropAddress} onChange={(e) => setDropAddress(e.target.value)} />
+            <AddressSearch label="Pickup address (type and search, or tap the map)" value={pickupAddress} onChange={setPickupAddress} onPick={(place) => { setPickup({ lat: place.lat, lng: place.lng }); setPickupAddress(place.address) }} />
+            <AddressSearch label="Drop address (type and search, or tap the map)" value={dropAddress} onChange={setDropAddress} onPick={(place) => { setDrop({ lat: place.lat, lng: place.lng }); setDropAddress(place.address) }} />
             {lines.length > 0 && (
               <TextField select label="Vehicle" value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
                 {lines.map((line) => <MenuItem key={line.vehicleType} value={line.vehicleType}>{goVehicleLabels[line.vehicleType] ?? line.vehicleType} · {money(line.fare)}</MenuItem>)}

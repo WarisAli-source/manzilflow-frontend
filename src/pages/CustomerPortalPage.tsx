@@ -317,7 +317,7 @@ export default function CustomerPortalPage({ user, invitationToken, onLogout, co
           <span>manzil<span className="brand-accent">flow</span></span>
         </a>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          {user.accessToken !== 'demo' && <Button size="small" variant="contained" onClick={() => setShowGo(true)}>Book a delivery (Go)</Button>}
+          <Button size="small" variant="contained" onClick={() => setShowGo(true)}>Book a delivery (Go)</Button>
           <Typography variant="body2" color="text.secondary">{user.phoneNumber}</Typography>
           <NotificationCenter token={user.accessToken} onSelect={handleNotificationSelect} />
           <Tooltip title="Refresh shipment status and delivery code">

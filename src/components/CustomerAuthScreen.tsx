@@ -211,10 +211,10 @@ export default function CustomerAuthScreen({
                 <TextField
                   required
                   fullWidth
-                  label={step === 'login-code' ? 'Six-digit sign-in code' : step === 'verify' ? 'Verification code' : 'Password reset code'}
+                  label="6-digit OTP"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  slotProps={{ htmlInput: { maxLength: 6, pattern: '\\d{6}' } }}
+                  slotProps={{ htmlInput: { pattern: '\\d{6}', title: 'Enter the 6-digit OTP' } }}
                   value={code}
                   onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                 />

@@ -47,6 +47,7 @@ import AnnouncementBanner from './components/AnnouncementBanner'
 import ForcePasswordDialog from './components/ForcePasswordDialog'
 const GrowthPage = lazy(() => import('./pages/GrowthPage'))
 const GoDriverPage = lazy(() => import('./pages/GoDriverPage'))
+const DriverToolsPage = lazy(() => import('./pages/DriverToolsPage'))
 const DemoPage = lazy(() => import('./pages/DemoPage'))
 const PlatformPage = lazy(() => import('./pages/PlatformPage'))
 
@@ -112,6 +113,7 @@ const navItems: NavItem[] = [
   { id: 'shipments', label: 'Shipments', icon: Inventory2OutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER', 'DRIVER'], group: 'WORKSPACE' },
   { id: 'dispatch-map', label: 'Dispatch map', icon: MapOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'invoices', label: 'Invoices', icon: ReceiptLongOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
+  { id: 'driver-tools', label: 'Delivery tools', icon: ReplayOutlinedIcon, roles: ['DRIVER'], group: 'WORKSPACE' },
   { id: 'go-jobs', label: 'Go jobs', icon: LocalShippingOutlinedIcon, roles: ['DRIVER'], group: 'WORKSPACE' },
   { id: 'concerns', label: 'Customer concerns', icon: ReportProblemOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER'], group: 'WORKSPACE' },
   { id: 'returns', label: 'Customer returns', icon: ReplayOutlinedIcon, roles: ['COMPANY_ADMIN', 'DISPATCHER', 'DRIVER'], group: 'WORKSPACE' },
@@ -493,6 +495,8 @@ export default function App() {
           ? <GrowthPage user={user} />
         : activePage === 'go-jobs'
           ? <GoDriverPage user={user} />
+        : activePage === 'driver-tools'
+          ? <DriverToolsPage user={user} />
         : activePage === 'track'
           ? <Suspense fallback={<Box className="app-loading">Loading shipment tracking…</Box>}><TrackingPage embedded mode={mode} onToggleMode={toggleColorMode} /></Suspense>
         : activePage === 'inbound'

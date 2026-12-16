@@ -186,7 +186,7 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
               <Stack spacing={2.25}>
                 {!driverCodeSent
                   ? <TextField required fullWidth label="Mobile number" type="tel" autoComplete="tel" value={driverPhone} onChange={(event) => setDriverPhone(event.target.value)} />
-                  : <TextField required fullWidth autoFocus label="Six-digit sign-in code" inputMode="numeric" autoComplete="one-time-code" value={driverCode} onChange={(event) => setDriverCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />}
+                  : <TextField required fullWidth autoFocus label="6-digit OTP" inputMode="numeric" autoComplete="one-time-code" value={driverCode} onChange={(event) => setDriverCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />}
                 <Button type="submit" fullWidth variant="contained" size="large" disabled={loading || (driverCodeSent && driverCode.length !== 6)} endIcon={loading ? <CircularProgress size={18} color="inherit" /> : <ArrowForwardRoundedIcon />}>
                   {driverCodeSent ? 'Verify and sign in' : 'Send code'}
                 </Button>
@@ -230,7 +230,7 @@ export default function AuthScreen({ onAuthenticated, onCustomerSignIn, notice, 
                   label="Six-digit sign-in code"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  slotProps={{ htmlInput: { maxLength: 6, pattern: '\\d{6}' } }}
+                  slotProps={{ htmlInput: { pattern: '\\d{6}', title: 'Enter the 6-digit OTP' } }}
                   value={loginCode}
                   onChange={(event) => setLoginCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                 />

@@ -70,9 +70,9 @@ function SignIn({ onSignedIn }: { onSignedIn: Props['onSignedIn'] }) {
           {sent && <Alert severity="info">If this number is registered, a 6-digit code has been sent to it.</Alert>}
           <TextField required label="Phone number" type="tel" autoComplete="tel" helperText="With country code, for example +919800000000"
             value={phoneNumber} disabled={sent} onChange={(event) => setPhoneNumber(event.target.value)} />
-          {sent && <TextField required autoFocus label="Code" autoComplete="one-time-code"
-            slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 6, pattern: '\\d{6}' } }}
-            value={code} onChange={(event) => setCode(event.target.value)} />}
+          {sent && <TextField required autoFocus label="6-digit OTP" autoComplete="one-time-code"
+            slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '\\d{6}' } }}
+            value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />}
           <Button type="submit" variant="contained" size="large" disabled={busy}>
             {busy ? 'Please wait…' : sent ? 'Sign in' : 'Send code'}
           </Button>

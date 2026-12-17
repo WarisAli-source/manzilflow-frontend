@@ -88,9 +88,9 @@ export class ApiError extends Error {
   }
 }
 
-async function demo<T>(path: string, method = 'GET'): Promise<T> {
+async function demo<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   try {
-    return demoResponse(path, method) as T
+    return demoResponse(path, method, body) as T
   } catch (caught) {
     throw new ApiError((caught as Error).message, 403)
   }
@@ -107,7 +107,13 @@ async function request<T>(
   options: RequestInit = {},
   token?: string,
 ): Promise<T> {
-  if (token === DEMO_TOKEN) return demo<T>(path, options.method)
+  if (token === DEMO_TOKEN) {
+    let parsedBody: unknown
+    if (typeof options.body === 'string') {
+      try { parsedBody = JSON.parse(options.body) } catch { parsedBody = undefined }
+    }
+    return demo<T>(path, options.method, parsedBody)
+  }
   const headers = new Headers(options.headers)
   if (!(options.body instanceof FormData) && options.body !== undefined) {
     headers.set('Content-Type', 'application/json')

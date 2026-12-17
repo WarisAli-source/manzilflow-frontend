@@ -32,7 +32,7 @@ export interface GoOrder {
 }
 
 export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
-export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number }
+export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number; commissionPct: number }
 export interface GoDriverOption { id: number; name: string; phoneNumber: string; company: string }
 
 export const goStatusLabels: Record<GoStatus, string> = {

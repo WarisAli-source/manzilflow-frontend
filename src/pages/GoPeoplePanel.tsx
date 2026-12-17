@@ -11,7 +11,8 @@ interface AppDetail extends AppRow {
   payoutUpi?: string; payoutAccountName?: string; payoutAccountNumber?: string; payoutIfsc?: string; reviewedBy?: string; reviewedAt?: string; driverId?: number; documents: AppDoc[]
 }
 interface OrderRow { id: number; status: string; vehicleType: string; pickupAddress: string; dropAddress: string; fare: number; driverName?: string; rating?: number; createdAt: string }
-interface Activity { trips: number; delivered: number; cancelled: number; earnings: number; averageRating?: number; ratings: number; lastTripAt?: string; recent: OrderRow[] }
+interface Settlement { id: number; amount: number; reference?: string; note?: string; createdAt: string }
+interface Activity { trips: number; delivered: number; cancelled: number; earnings: number; averageRating?: number; ratings: number; lastTripAt?: string; recent: OrderRow[]; commission: number; settled: number; due: number; settlements: Settlement[] }
 interface CustomerRow { id: number; phoneNumber: string; email?: string; name?: string; active: boolean; orders: number; delivered: number; spent: number; joinedAt: string }
 
 const docLabels: Record<string, string> = { LICENSE: 'Driving licence', RC: 'Vehicle RC', ID_PROOF: 'ID proof', SELFIE: 'Selfie', VEHICLE: 'Vehicle photo' }
@@ -36,6 +37,8 @@ function ApplicationDialog({ id, token, onClose, onChanged }: { id: number; toke
   const [noteText, setNoteText] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [payAmount, setPayAmount] = useState('')
+  const [payRef, setPayRef] = useState('')
 
   const load = useCallback(() => {
     api.raw<AppDetail>('GET', `/platform/go/driver-applications/${id}`, undefined, token).then((a) => {
@@ -49,6 +52,11 @@ function ApplicationDialog({ id, token, onClose, onChanged }: { id: number; toke
   async function act(action: string, body?: unknown) {
     setError(''); setBusy(true)
     try { setApp(await api.raw<AppDetail>('POST', `/platform/go/driver-applications/${id}/${action}`, body ?? {}, token)); setNote(null); setNoteText(''); onChanged(); load() }
+    catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  async function settle() {
+    setError(''); setBusy(true)
+    try { setActivity(await api.raw<Activity>('POST', `/platform/go/driver-applications/${id}/settlements`, { amount: Number(payAmount), reference: payRef || undefined }, token)); setPayAmount(''); setPayRef('') }
     catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   async function view(doc: AppDoc) {
@@ -92,6 +100,16 @@ function ApplicationDialog({ id, token, onClose, onChanged }: { id: number; toke
                   <Field name="Trips" value={activity.trips} /><Field name="Delivered" value={activity.delivered} /><Field name="Earnings (fares)" value={money(activity.earnings)} />
                   <Field name="Rating" value={activity.averageRating ? `${activity.averageRating.toFixed(1)} (${activity.ratings})` : 'No ratings'} />
                 </Box>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2, mb: 1 }}>
+                  <Field name="Commission earned" value={money(activity.commission)} /><Field name="Paid by driver" value={money(activity.settled)} /><Field name="Commission due from driver" value={money(activity.due)} />
+                </Box>
+                <Stack direction="row" spacing={1} sx={{ mb: 1, flexWrap: 'wrap', rowGap: 1 }}>
+                  <TextField size="small" type="number" label="Amount received ₹" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+                  <TextField size="small" label="UPI reference" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
+                  <Button variant="outlined" disabled={busy || !(Number(payAmount) > 0)} onClick={() => void settle()}>Record payment</Button>
+                </Stack>
+                {activity.settlements.map((x) => <Typography key={x.id} variant="body2" color="text.secondary">{formatDateTime(x.createdAt)} · {money(x.amount)}{x.reference ? ` · ${x.reference}` : ''}</Typography>)}
+                <Typography variant="subtitle2" sx={{ mt: 1.5, mb: 0.5 }}>Recent orders</Typography>
                 <OrderList rows={activity.recent} />
               </Box>
             )}

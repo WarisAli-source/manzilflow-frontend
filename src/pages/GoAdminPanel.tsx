@@ -10,12 +10,12 @@ function Fares({ token }: { token: string }) {
   const load = useCallback(() => { api.raw<GoFare[]>('GET', '/platform/go/fares', undefined, token).then(setFares).catch((e) => setError(e.message)) }, [token])
   useEffect(() => { load() }, [load])
 
-  function edit(vehicleType: string, key: 'baseFare' | 'perKm' | 'minFare', value: string) {
+  function edit(vehicleType: string, key: 'baseFare' | 'perKm' | 'minFare' | 'commissionPct', value: string) {
     setFares((list) => list.map((fare) => fare.vehicleType === vehicleType ? { ...fare, [key]: Number(value) } : fare))
   }
   async function save(fare: GoFare) {
     setError('')
-    try { await api.raw('PUT', `/platform/go/fares/${fare.vehicleType}`, { baseFare: fare.baseFare, perKm: fare.perKm, minFare: fare.minFare }, token); load() } catch (e) { setError(e instanceof Error ? e.message : 'Could not save') }
+    try { await api.raw('PUT', `/platform/go/fares/${fare.vehicleType}`, { baseFare: fare.baseFare, perKm: fare.perKm, minFare: fare.minFare, commissionPct: fare.commissionPct }, token); load() } catch (e) { setError(e instanceof Error ? e.message : 'Could not save') }
   }
   return (
     <Card><CardContent>
@@ -27,6 +27,7 @@ function Fares({ token }: { token: string }) {
           <TextField size="small" type="number" label="Base ₹" value={fare.baseFare} onChange={(e) => edit(fare.vehicleType, 'baseFare', e.target.value)} />
           <TextField size="small" type="number" label="Per km ₹" value={fare.perKm} onChange={(e) => edit(fare.vehicleType, 'perKm', e.target.value)} />
           <TextField size="small" type="number" label="Minimum ₹" value={fare.minFare} onChange={(e) => edit(fare.vehicleType, 'minFare', e.target.value)} />
+          <TextField size="small" type="number" label="Commission %" value={fare.commissionPct} onChange={(e) => edit(fare.vehicleType, 'commissionPct', e.target.value)} />
           <Button variant="outlined" onClick={() => void save(fare)}>Save</Button>
         </Stack>
       ))}

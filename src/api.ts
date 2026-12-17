@@ -182,6 +182,7 @@ export const api = {
     request<AuthUser>('/auth/driver/verify', { method: 'POST', body: jsonBody({ phoneNumber, code }) }),
   raw: <T>(method: string, path: string, body: unknown, token: string) =>
     request<T>(path, { method, body: body === undefined ? undefined : jsonBody(body) }, token),
+  blob: (path: string, token: string) => requestFile(path, token),
   exportCsv: (kind: string, token: string) => requestFile(`/export/${kind}`, token),
   importCsv: (kind: string, file: File, token: string) =>
     request<{ imported: number; errors: string[] }>(`/import/${kind}`, { method: 'POST', body: fileBody(file) }, token),

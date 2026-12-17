@@ -5,6 +5,7 @@ import {
 } from '@mui/material'
 import { api, ApiError } from '../api'
 import GoAdminPanel from './GoAdminPanel'
+import GoPeoplePanel from './GoPeoplePanel'
 import EmailLog from './EmailLog'
 import type { AuthUser, PlatformCompanyDetail, PlatformEntity, PlatformSession, RegisterRequest } from '../types'
 import { displayEmail, formatDate, formatDateTime } from '../utils'
@@ -31,7 +32,7 @@ const fields: { key: keyof RegisterRequest; label: string; type?: string; option
   { key: 'gstNumber', label: 'GST number (optional)', optional: true }, { key: 'address', label: 'Address' }, { key: 'firstName', label: 'Admin first name' },
   { key: 'lastName', label: 'Admin last name' }, { key: 'email', label: 'Admin sign-in email', type: 'email' }, { key: 'password', label: 'Admin password (8+ characters)', type: 'password' },
 ]
-const pages = ['Dashboard', 'Companies', 'Go orders', 'Email log', 'Billing', 'Announcements', 'Audit log'] as const
+const pages = ['Dashboard', 'Companies', 'Go orders', 'Go people', 'Email log', 'Billing', 'Announcements', 'Audit log'] as const
 type PageName = typeof pages[number]
 const money = (value: number | null | undefined) => `₹${Number(value ?? 0).toLocaleString('en-IN')}`
 const msg = (caught: unknown) => caught instanceof ApiError ? caught.message : 'Something went wrong. Please try again.'
@@ -283,6 +284,7 @@ export default function PlatformConsole({ session, onSignOut, onOpenWorkspace }:
     else if (page === 'Dashboard') content = <Dashboard token={token} overview={overview} go={open} />
     else if (page === 'Companies') content = <Companies overview={overview} open={open} create={() => setCreating(true)} />
     else if (page === 'Go orders') content = <GoAdminPanel token={token} />
+    else if (page === 'Go people') content = <GoPeoplePanel token={token} />
     else if (page === 'Email log') content = <EmailLog token={token} />
     else if (page === 'Billing') content = <Billing token={token} overview={overview} open={open} />
     else if (page === 'Announcements') content = <Announcements token={token} />

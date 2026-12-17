@@ -28,6 +28,9 @@ import { api, setUnauthorizedHandler } from './api'
 import type { AuthUser, CustomerAuthUser, InAppNotification, PlatformSession, Role } from './types'
 import type { ManagementSection } from './pages/ManagementPage'
 import NotificationCenter from './components/NotificationCenter'
+import SoundToggle from './components/SoundToggle'
+import GoJobAlertsProvider from './components/GoJobAlerts'
+import { installAudioUnlock } from './sound'
 import { initials, displayEmail } from './utils'
 import './App.css'
 
@@ -222,6 +225,9 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = mode
   }, [mode])
+
+  // Browsers only allow sound after a user gesture; unlock on first interaction.
+  useEffect(() => installAudioUnlock(), [])
 
   const toggleColorMode = () => {
     const nextMode = mode === 'light' ? 'dark' : 'light'
@@ -546,9 +552,7 @@ export default function App() {
     </Box>
   )
 
-  return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
+  const shell = (
       <Box className="app-shell">
         {isMobile ? (
           <Drawer variant="temporary" open={mobileOpen} onClose={() => setMobileOpen(false)} ModalProps={{ keepMounted: true }} sx={{ '& .MuiDrawer-paper': { width: drawerWidth } }}>{sidebar}</Drawer>
@@ -565,6 +569,7 @@ export default function App() {
               {user.role !== 'DRIVER' && <Tooltip title="Track a shipment"><IconButton aria-label="Track a shipment" onClick={() => navigate('track')}><SearchRoundedIcon /></IconButton></Tooltip>}
               {user.role === 'DRIVER' && <ShiftButton token={user.accessToken} />}
               <Tooltip title={t('Language')}><IconButton aria-label="Language" onClick={() => { try { sessionStorage.setItem('manzilflow.resumePage', activePage) } catch { /* ignore */ } toggleLang() }}><TranslateRoundedIcon /></IconButton></Tooltip>
+              <SoundToggle />
               <NotificationCenter token={user.accessToken} onSelect={handleStaffNotification} />
               <Tooltip title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}>
                 <IconButton aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={toggleColorMode}>
@@ -604,6 +609,16 @@ export default function App() {
         </Menu>
         <Snackbar open={Boolean(snackbar)} autoHideDuration={4500} onClose={() => setSnackbar('')} message={snackbar} />
       </Box>
+  )
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {user.role === 'DRIVER' ? (
+        <GoJobAlertsProvider token={user.accessToken} onOpenJobs={() => navigate('go-jobs')}>
+          {shell}
+        </GoJobAlertsProvider>
+      ) : shell}
     </ThemeProvider>
   )
 }

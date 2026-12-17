@@ -1,24 +1,38 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Rating, Stack, TextField, Typography } from '@mui/material'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Rating, Snackbar, Stack, TextField, Typography } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import MyLocationRoundedIcon from '@mui/icons-material/MyLocationRounded'
 import { api } from '../api'
 import GoMap from '../components/GoMap'
 import AddressSearch from '../components/AddressSearch'
+import SoundToggle from '../components/SoundToggle'
+import { playSound } from '../sound'
 import { reversePlace } from '../places'
 import { goStatusLabels, goVehicleLabels, money, type GoOrder, type GoQuoteLine } from '../go'
 import { formatDateTime } from '../utils'
 
 type Pin = { lat: number; lng: number } | null
 
-function OrderDetail({ order, token, onChange }: { order: GoOrder; token: string; onChange: () => void }) {
+function OrderDetail({ order, token, onChange, onOwnCancel }: { order: GoOrder; token: string; onChange: () => void; onOwnCancel: (orderId: number) => void }) {
   const [error, setError] = useState('')
   const active = order.status === 'REQUESTED' || order.status === 'ASSIGNED' || order.status === 'PICKED_UP'
   const driverPin = order.driverLat != null && order.driverLng != null ? { lat: order.driverLat, lng: order.driverLng } : null
 
   async function act(path: string, body?: unknown) {
     setError('')
-    try { await api.raw('POST', path, body ?? {}, token); onChange() } catch (e) { setError(e instanceof Error ? e.message : 'Action failed') }
+    try {
+      await api.raw('POST', path, body ?? {}, token)
+      if (path.endsWith('/cancel')) {
+        playSound('cancelled')
+        onOwnCancel(order.id) // Don't chime again when the poll sees the change.
+      } else {
+        playSound('success')
+      }
+      onChange()
+    } catch (e) {
+      playSound('error')
+      setError(e instanceof Error ? e.message : 'Action failed')
+    }
   }
 
   return (
@@ -64,9 +78,27 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
   const [receiverPhone, setReceiverPhone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [statusNotice, setStatusNotice] = useState('')
+  const knownStatuses = useRef<Map<number, GoOrder['status']> | null>(null)
 
   const load = useCallback(async () => {
-    try { setOrders(await api.raw<GoOrder[]>('GET', '/go/orders', undefined, token)) } catch { /* keep the last list */ }
+    try {
+      const list = await api.raw<GoOrder[]>('GET', '/go/orders', undefined, token)
+      if (knownStatuses.current === null) {
+        // First load is a silent baseline; only later changes chime.
+        knownStatuses.current = new Map(list.map((order) => [order.id, order.status]))
+      } else {
+        for (const order of list) {
+          const previous = knownStatuses.current.get(order.id)
+          if (previous && previous !== order.status) {
+            playSound(order.status === 'DELIVERED' ? 'delivered' : order.status === 'CANCELLED' ? 'cancelled' : 'statusChange')
+            setStatusNotice(`Order #${order.id}: ${goStatusLabels[order.status]}${order.driverName && order.status === 'ASSIGNED' ? ` (${order.driverName})` : ''}`)
+          }
+          knownStatuses.current.set(order.id, order.status)
+        }
+      }
+      setOrders(list)
+    } catch { /* keep the last list */ }
   }, [token])
 
   useEffect(() => {
@@ -111,8 +143,10 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
         dropAddress, dropLat: drop.lat, dropLng: drop.lng, itemDescription: item || undefined, receiverName, receiverPhone,
       }, token)
       setPickup(null); setDrop(null); setQuote([]); setVehicle(''); setItem(''); setPickupAddress(''); setDropAddress('')
+      playSound('success')
       await load()
     } catch (e) {
+      playSound('error')
       setError(e instanceof Error ? e.message : 'Could not place the order')
     } finally { setBusy(false) }
   }
@@ -122,7 +156,10 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
 
   return (
     <Box sx={{ maxWidth: 760, mx: 'auto', p: 2 }}>
-      <Button startIcon={<ArrowBackRoundedIcon />} onClick={onBack} sx={{ mb: 1 }}>Back to my deliveries</Button>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Button startIcon={<ArrowBackRoundedIcon />} onClick={onBack} sx={{ mb: 1 }}>Back to my deliveries</Button>
+        <SoundToggle />
+      </Stack>
       <Typography variant="h5" sx={{ fontWeight: 800 }}>ManzilFlow Go</Typography>
       <Typography color="text.secondary" sx={{ mb: 2 }}>Send something across town today. Pick the two points on the map, choose a vehicle and book.</Typography>
 
@@ -156,7 +193,14 @@ export default function GoCustomerPage({ token, onBack }: { token: string; onBac
 
       <Typography variant="h6" sx={{ mb: 1 }}>Your Go orders</Typography>
       {orders.length === 0 && <Typography color="text.secondary">No orders yet.</Typography>}
-      {orders.map((order) => <OrderDetail key={order.id} order={order} token={token} onChange={() => void load()} />)}
+      {orders.map((order) => <OrderDetail key={order.id} order={order} token={token} onChange={() => void load()} onOwnCancel={(id) => knownStatuses.current?.set(id, 'CANCELLED')} />)}
+      <Snackbar
+        open={Boolean(statusNotice)}
+        autoHideDuration={7000}
+        onClose={() => setStatusNotice('')}
+        message={statusNotice}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Box>
   )
 }

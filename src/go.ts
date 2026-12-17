@@ -18,6 +18,8 @@ export interface GoOrder {
   paymentMode: string
   deliveryCode?: string | null
   customerPhone: string
+  /** Present once the backend ships it; older payloads omit it. */
+  driverId?: number | null
   driverName?: string | null
   driverPhone?: string | null
   driverLat?: number | null
@@ -31,9 +33,39 @@ export interface GoOrder {
   rating?: number | null
 }
 
+/** An open request in the driver bucket: GET /go/driver/available. */
+export interface AvailableJob {
+  id: number
+  vehicleType: string
+  pickupAddress: string
+  pickupLat: number
+  pickupLng: number
+  dropAddress: string
+  dropLat: number
+  dropLng: number
+  itemDescription?: string | null
+  distanceKm: number
+  fare: number
+  /** What the driver keeps after commission. */
+  youEarn: number
+  /** Straight-line km from the driver's last known location to pickup, if known. */
+  pickupDistanceKm?: number | null
+  paymentMode: string
+  createdAt: string
+}
+
 export interface GoQuoteLine { vehicleType: string; distanceKm: number; fare: number }
 export interface GoFare { vehicleType: string; baseFare: number; perKm: number; minFare: number; commissionPct: number }
-export interface GoDriverOption { id: number; name: string; phoneNumber: string; company: string }
+export interface GoDriverOption {
+  id: number
+  name: string
+  phoneNumber: string
+  company: string
+  /** Optional until the backend ships them; render only when present. */
+  online?: boolean
+  busy?: boolean
+  vehicleType?: string | null
+}
 
 export const goStatusLabels: Record<GoStatus, string> = {
   REQUESTED: 'Finding a driver',

@@ -56,12 +56,31 @@ const goDemoOrder = {
   createdAt: new Date(Date.now() - 3600_000).toISOString(), assignedAt: null, pickedUpAt: null, deliveredAt: null, cancelReason: null, rating: null,
 }
 
-export function demoResponse(path: string, method: string): unknown {
+const goDemoAvailable = [{
+  id: 2, vehicleType: 'BIKE', pickupAddress: 'Karol Bagh, New Delhi', pickupLat: 28.6519, pickupLng: 77.1907,
+  dropAddress: 'Rajouri Garden, New Delhi', dropLat: 28.6492, dropLng: 77.1214, itemDescription: 'Small parcel',
+  distanceKm: 7.1, fare: 112, youEarn: 95, pickupDistanceKm: 1.8, paymentMode: 'CASH',
+  createdAt: new Date().toISOString(),
+}]
+let goDemoOnline = false
+const goDemoAccepted = new Set<number>()
+
+export function demoResponse(path: string, method: string, body?: unknown): unknown {
   const route = path.split('?')[0]
   if (route === '/auth/logout' || route.endsWith('/read') || route.endsWith('/read-all')) return undefined
   if (route === '/go/quote') return goQuote
+  if (route === '/go/driver/online') {
+    goDemoOnline = Boolean((body as { online?: unknown } | undefined)?.online)
+    return { online: goDemoOnline }
+  }
+  const acceptMatch = route.match(/^\/go\/driver\/jobs\/(\d+)\/accept$/)
+  if (acceptMatch) {
+    goDemoAccepted.add(Number(acceptMatch[1]))
+    return { ...goDemoOrder, id: Number(acceptMatch[1]), status: 'ASSIGNED', deliveryCode: null }
+  }
   if (method !== 'GET') throw new Error('This is a demo, so changes are not saved.')
   if (route === '/go/orders') return [goDemoOrder]
+  if (route === '/go/driver/available') return goDemoOnline ? goDemoAvailable.filter((job) => !goDemoAccepted.has(job.id)) : []
   if (route === '/go/driver/jobs') return [{ ...goDemoOrder, deliveryCode: null, status: 'ASSIGNED' }]
   const id = Number(route.match(/\/(\d+)(\/|$)/)?.[1])
   const byId = <T extends { id: number }>(list: T[]) => list.find((item) => item.id === id) ?? list[0]

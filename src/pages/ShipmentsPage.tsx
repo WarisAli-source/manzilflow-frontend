@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, InputAdornment,
+  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
   DialogTitle, Divider, Grid, IconButton, MenuItem, Stack, Table, TableBody, TableCell,
-  TableHead, TableRow, TextField, Tooltip, Typography, Pagination,
+  TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
-import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import AssignmentIndOutlinedIcon from '@mui/icons-material/AssignmentIndOutlined'
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
@@ -16,7 +14,6 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined'
 import GpsFixedOutlinedIcon from '@mui/icons-material/GpsFixedOutlined'
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import { api, ApiError } from '../api'
 import type {
   AssignmentInput, AuthUser, CustomerShipmentInvitationEvent, DeliveryExceptionInput,
@@ -26,6 +23,7 @@ import type {
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusChip } from '../components/common'
 import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
 import { formatDate, formatDateTime, isLocationStale } from '../utils'
+import ShipmentListPanel from '../components/shipments/ShipmentListPanel'
 
 type Props = {
   user: AuthUser
@@ -885,51 +883,25 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
   }
 
   return (
-    <Box>
-      <PageHeader
-        eyebrow={isDriver ? 'YOUR ROUTE' : 'SHIPMENT MANAGEMENT'}
-        title={isDriver ? 'My assigned shipments' : 'Shipments'}
-        description={isDriver ? 'Everything assigned to you, from pickup through delivery.' : 'Create, assign, and follow every shipment in your operation.'}
-        action={canManage && <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => onNavigate('create-shipment')}>Create shipment</Button>}
-      />
-      {notice && <Alert severity="success" sx={{ mb: 2.5 }} onClose={() => setNotice('')}>{notice}</Alert>}
-      {error && <Box sx={{ mb: 2.5 }}><ErrorState message={error} retry={() => { setLoading(true); setError(''); void loadList() }} /></Box>}
-      <Card className="content-card">
-        <Box className="list-toolbar">
-          <TextField size="small" placeholder="Search this page…" value={search} onChange={(event) => setSearch(event.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> } }} sx={{ width: { xs: '100%', sm: 300 } }} />
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}><Chip size="small" variant="outlined" label={`${filtered.length} shown on this page`} /><TextField select size="small" label="Rows" value={pageSize} onChange={(event) => { setLoading(true); setCurrentPage(0); setPageSize(Number(event.target.value)) }} sx={{ width: 105 }}><MenuItem value={10}>10 / page</MenuItem><MenuItem value={20}>20 / page</MenuItem><MenuItem value={50}>50 / page</MenuItem><MenuItem value={100}>100 / page</MenuItem></TextField></Stack>
-        </Box>
-        {loading ? <LoadingState label="Loading shipments…" /> : filtered.length === 0 ? (
-          <EmptyState title={shipments.length ? 'No matching shipments' : 'No shipments yet'} description={shipments.length ? 'Try another shipment number, customer, route, or status.' : isDriver ? 'Shipments assigned to you will appear here.' : 'Create a shipment to start tracking its journey.'} action={canManage && shipments.length === 0 && <Button variant="contained" onClick={() => onNavigate('create-shipment')}>Create shipment</Button>} />
-        ) : (
-          <Box className="table-scroll"><Table>
-            <TableHead><TableRow><TableCell>Shipment</TableCell><TableCell>Customer</TableCell><TableCell>Route</TableCell><TableCell>Driver / vehicle</TableCell><TableCell>Est. delivery</TableCell><TableCell>Status</TableCell><TableCell /></TableRow></TableHead>
-            <TableBody>{filtered.map((shipment) => (
-              <TableRow key={shipment.id} hover className="clickable-row" tabIndex={0} aria-label={`Open shipment ${shipment.shipmentNumber}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onNavigate(`shipment:${shipment.id}`) }} onClick={() => onNavigate(`shipment:${shipment.id}`)}>
-                <TableCell><Typography sx={{ fontWeight: 700 }} variant="body2">{shipment.shipmentNumber}</Typography></TableCell>
-                <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{shipment.customerName}</Typography><Typography variant="caption" color="text.secondary">{shipment.customerPhone}</Typography></TableCell>
-                <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 250 }}>{shipment.pickupAddress}</Typography><Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', maxWidth: 250 }}>to {shipment.deliveryAddress}</Typography></TableCell>
-                <TableCell><Typography variant="body2">{shipment.assignedDriverName ?? 'Unassigned'}</Typography><Typography variant="caption" color="text.secondary">{shipment.assignedVehicleNumber ?? '—'}</Typography></TableCell>
-                <TableCell>{formatDate(shipment.estimatedDeliveryDate)}</TableCell>
-                <TableCell><StatusChip status={shipment.status} /></TableCell>
-                <TableCell><IconButton aria-label={`Open ${shipment.shipmentNumber}`} size="small" onClick={() => onNavigate(`shipment:${shipment.id}`)}><ArrowForwardRoundedIcon fontSize="small" /></IconButton></TableCell>
-              </TableRow>
-            ))}</TableBody>
-          </Table></Box>
-        )}
-        {!loading && totalPages > 1 && <Box className="shipment-pagination">
-          <Typography variant="caption" color="text.secondary">Page {currentPage + 1} of {totalPages}</Typography>
-          <Pagination
-            count={totalPages}
-            page={currentPage + 1}
-            onChange={(_, value) => { setLoading(true); setCurrentPage(value - 1) }}
-            color="primary"
-            size="small"
-            aria-label="Shipment pages"
-          />
-        </Box>}
-      </Card>
-    </Box>
+    <ShipmentListPanel
+      shipments={shipments}
+      filtered={filtered}
+      loading={loading}
+      totalPages={totalPages}
+      currentPage={currentPage}
+      pageSize={pageSize}
+      search={search}
+      isDriver={isDriver}
+      canManage={canManage}
+      notice={notice}
+      error={error}
+      onNoticeClose={() => setNotice('')}
+      onRetry={() => { setLoading(true); setError(''); void loadList() }}
+      onSearchChange={setSearch}
+      onPageSizeChange={(size) => { setLoading(true); setCurrentPage(0); setPageSize(size) }}
+      onPageChange={(page) => { setLoading(true); setCurrentPage(page - 1) }}
+      onNavigate={onNavigate}
+    />
   )
 }
 

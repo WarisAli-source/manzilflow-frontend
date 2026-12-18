@@ -8,6 +8,76 @@ import SoundToggle from '../components/SoundToggle'
 import { goStatusLabels, goVehicleLabels, money, type GoDriverOption, type GoFare, type GoOrder } from '../go'
 import { playSound, unlockAudio } from '../sound'
 import { formatDateTime } from '../utils'
+import { DataTable, ErrorState, SkeletonList, StatCard, useAsync, type Column } from '../ui'
+
+type GoStats = { total: number; open: number; active: number; delivered: number; cancelled: number; onlineDrivers: number; revenue: number; commission: number; cancellationRate: number; last24h: number }
+
+function StatsRow({ token }: { token: string }) {
+  const { data, error } = useAsync(() => api.raw<GoStats>('GET', '/platform/go/stats', undefined, token), [token])
+  if (error && !data) return <ErrorState message={`Stats unavailable: ${error}`} />
+  if (!data) return <SkeletonList rows={1} height={72} />
+  const tiles: [string, string][] = [
+    ['Waiting', String(data.open)], ['In progress', String(data.active)], ['Delivered', String(data.delivered)],
+    ['Cancelled', `${(data.cancellationRate * 100).toFixed(0)}%`], ['Online drivers', String(data.onlineDrivers)],
+    ['Last 24 h', String(data.last24h)], ['Revenue', money(data.revenue)], ['Commission', money(data.commission)],
+  ]
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+      {tiles.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
+    </Box>
+  )
+}
+
+type Promo = { id: number; code: string; percentOff: number; maxDiscount: number; active: boolean; expiresAt: string | null; usesLeft: number | null }
+
+function Promos({ token }: { token: string }) {
+  const { data, loading, error, reload } = useAsync(() => api.raw<Promo[]>('GET', '/platform/go/promos', undefined, token), [token])
+  const [form, setForm] = useState({ code: '', percentOff: '10', maxDiscount: '50', usesLeft: '' })
+  const [message, setMessage] = useState('')
+
+  async function add() {
+    setMessage('')
+    try {
+      await api.raw('POST', '/platform/go/promos', { code: form.code, percentOff: Number(form.percentOff), maxDiscount: Number(form.maxDiscount), usesLeft: form.usesLeft ? Number(form.usesLeft) : null }, token)
+      setForm({ ...form, code: '' }); reload()
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not create the code') }
+  }
+  async function toggle(p: Promo) {
+    try { await api.raw('POST', `/platform/go/promos/${p.id}/active`, { active: !p.active }, token); reload() } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not update') }
+  }
+
+  const columns: Column<Promo>[] = [
+    { key: 'code', header: 'Code', sortValue: (p) => p.code, render: (p) => <b>{p.code}</b> },
+    { key: 'off', header: 'Discount', render: (p) => `${p.percentOff}% up to ${money(p.maxDiscount)}` },
+    { key: 'left', header: 'Uses left', render: (p) => (p.usesLeft ?? 'unlimited') },
+    { key: 'state', header: 'State', render: (p) => <Chip size="small" color={p.active ? 'success' : 'default'} label={p.active ? 'Active' : 'Off'} /> },
+    { key: 'act', header: '', render: (p) => <Button size="small" onClick={() => void toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</Button> },
+  ]
+  return (
+    <Card><CardContent>
+      <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Promo codes</Typography>
+      {(error || message) && <ErrorState message={message || error} onRetry={reload} />}
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ my: 1 }}>
+        <TextField size="small" label="Code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
+        <TextField size="small" label="% off" type="number" value={form.percentOff} onChange={(e) => setForm({ ...form, percentOff: e.target.value })} />
+        <TextField size="small" label="Max ₹ off" type="number" value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: e.target.value })} />
+        <TextField size="small" label="Total uses (optional)" type="number" value={form.usesLeft} onChange={(e) => setForm({ ...form, usesLeft: e.target.value })} />
+        <Button variant="contained" disabled={form.code.length < 3} onClick={() => void add()}>Create</Button>
+      </Stack>
+      <DataTable columns={columns} rows={data ?? []} rowKey={(p) => p.id} loading={loading} emptyTitle="No promo codes yet" dense />
+    </CardContent></Card>
+  )
+}
+
+function exportOrdersCsv(orders: GoOrder[]) {
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const rows = [['id', 'status', 'vehicle', 'pickup', 'drop', 'km', 'fare', 'driver', 'created'], ...orders.map((o) => [o.id, o.status, o.vehicleType, o.pickupAddress, o.dropAddress, o.distanceKm, o.fare, o.driverName ?? '', o.createdAt])]
+  const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = 'go-orders.csv'; a.click()
+  URL.revokeObjectURL(url)
+}
 
 function Fares({ token }: { token: string }) {
   const [fares, setFares] = useState<GoFare[]>([])
@@ -245,8 +315,11 @@ export default function GoAdminPanel({ token }: { token: string }) {
           Could not load the driver list, so assigning is unavailable: {driversError}
         </Alert>
       )}
+      <StatsRow token={token} />
       <Fares token={token} />
+      <Promos token={token} />
       <Box>
+        <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orders.filter((o) => o.status === 'REQUESTED').length} waiting for a driver)</Typography>
         {orders.length === 0 && <Typography color="text.secondary">No Go orders yet.</Typography>}
         {orders.map((order) => (

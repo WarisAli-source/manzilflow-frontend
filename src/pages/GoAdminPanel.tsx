@@ -69,6 +69,50 @@ function Promos({ token }: { token: string }) {
   )
 }
 
+const PRESETS: [string, string, string][] = [
+  ['Lucknow Charbagh', '26.8309', '80.9195'], ['Lucknow Hazratganj', '26.8467', '80.9462'],
+  ['Delhi Connaught Place', '28.6315', '77.2167'], ['Mumbai Bandra', '19.0596', '72.8295'],
+]
+
+/** Only shown when the backend has GO_TEST_TOOLS_ENABLED=true. Moves a driver without travelling. */
+function TestTools({ token, drivers }: { token: string; drivers: GoDriverOption[] }) {
+  const { data } = useAsync(() => api.raw<{ enabled: boolean }>('GET', '/platform/go/test-tools', undefined, token), [token])
+  const [driverId, setDriverId] = useState('')
+  const [lat, setLat] = useState('26.8467')
+  const [lng, setLng] = useState('80.9462')
+  const [note, setNote] = useState('')
+  if (!data?.enabled) return null
+
+  async function run(path: string, body?: unknown, done = 'Done') {
+    setNote('')
+    try { await api.raw('POST', `/platform/go/test-tools/drivers/${driverId}/${path}`, body ?? {}, token); setNote(done) } catch (e) { setNote(e instanceof Error ? e.message : 'Failed') }
+  }
+
+  return (
+    <Card variant="outlined"><CardContent>
+      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Test tools: set driver location</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Fixes the driver's location so you can test pickup and delivery without travelling. The driver's real GPS is ignored until you release it. Turn this off in production.</Typography>
+      <Stack spacing={1.5}>
+        <TextField select size="small" label="Driver" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
+          {drivers.map((d) => <MenuItem key={d.id} value={String(d.id)}>{d.name} · {d.phoneNumber}</MenuItem>)}
+        </TextField>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          {PRESETS.map(([name, la, ln]) => <Chip key={name} label={name} clickable variant="outlined" onClick={() => { setLat(la); setLng(ln) }} />)}
+        </Stack>
+        <Stack direction="row" spacing={1}>
+          <TextField size="small" label="Latitude" value={lat} onChange={(e) => setLat(e.target.value)} />
+          <TextField size="small" label="Longitude" value={lng} onChange={(e) => setLng(e.target.value)} />
+        </Stack>
+        <Stack direction="row" spacing={1}>
+          <Button variant="contained" disabled={!driverId} onClick={() => void run('location', { latitude: Number(lat), longitude: Number(lng) }, `Driver moved to ${lat}, ${lng}`)}>Set location</Button>
+          <Button disabled={!driverId} onClick={() => void run('location/release', {}, 'Using the driver\'s real GPS again')}>Use real GPS</Button>
+        </Stack>
+        {note && <Alert severity="info">{note}</Alert>}
+      </Stack>
+    </CardContent></Card>
+  )
+}
+
 function exportOrdersCsv(orders: GoOrder[]) {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const rows = [['id', 'status', 'vehicle', 'pickup', 'drop', 'km', 'fare', 'driver', 'created'], ...orders.map((o) => [o.id, o.status, o.vehicleType, o.pickupAddress, o.dropAddress, o.distanceKm, o.fare, o.driverName ?? '', o.createdAt])]
@@ -318,6 +362,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
       <StatsRow token={token} />
       <Fares token={token} />
       <Promos token={token} />
+      <TestTools token={token} drivers={drivers} />
       <Box>
         <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orders.filter((o) => o.status === 'REQUESTED').length} waiting for a driver)</Typography>

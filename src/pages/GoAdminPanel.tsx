@@ -440,7 +440,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
             onChange={load}
           />
         ))}
-        {orderTotalPages > 1 && <Stack direction="row" spacing={2} alignItems="center" justifyContent="flex-end" sx={{ mt: 2 }}><Typography variant="caption" color="text.secondary">Page {orderPage + 1} of {orderTotalPages}</Typography><Pagination count={orderTotalPages} page={orderPage + 1} onChange={(_, value) => setOrderPage(value - 1)} size="small" color="primary" /></Stack>}
+        {orderTotalPages > 1 && <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: "center", justifyContent: "flex-end" }}><Typography variant="caption" color="text.secondary">Page {orderPage + 1} of {orderTotalPages}</Typography><Pagination count={orderTotalPages} page={orderPage + 1} onChange={(_, value) => setOrderPage(value - 1)} size="small" color="primary" /></Stack>}
       </Box>
       <Snackbar
         open={Boolean(newOrderNotice)}

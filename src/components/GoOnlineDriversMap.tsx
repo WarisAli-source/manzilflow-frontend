@@ -14,7 +14,6 @@ export default function GoOnlineDriversMap({ drivers }: Props) {
       latitude: driver.latitude!,
       longitude: driver.longitude!,
       recordedAt: driver.locationAt ?? undefined,
-      stale: !driver.locationAt || Date.now() - new Date(driver.locationAt).getTime() > 120000,
     }))
 
   return (

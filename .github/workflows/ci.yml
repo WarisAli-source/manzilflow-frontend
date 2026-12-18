@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       health_url:
-        description: Deployed backend health URL (defaults to BACKEND_HEALTH_URL repository variable)
+        description: Deployed backend health URL (or set BACKEND_HEALTH_URL repository variable)
         required: false
         type: string
 
@@ -27,6 +27,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Install Playwright
+        run: npm install --no-save @playwright/test
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke tests
+        run: npx playwright test
 
   backend-health:
     if: github.event_name == 'workflow_dispatch'

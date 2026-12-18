@@ -61,6 +61,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
   const [shipments, setShipments] = useState<Shipment[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
+  const [pageSize, setPageSize] = useState(20)
   const [detail, setDetail] = useState<Shipment | null>(null)
   const [tracking, setTracking] = useState<TrackingInfo | null>(null)
   const [trackingError, setTrackingError] = useState('')
@@ -107,7 +108,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
 
   const loadList = useCallback(async () => {
     try {
-      const result = await api.shipments(user.accessToken, currentPage)
+      const result = await api.shipments(user.accessToken, currentPage, pageSize)
       setShipments(result.content)
       setTotalPages(result.totalPages)
     } catch (caught) {
@@ -115,7 +116,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
     } finally {
       setLoading(false)
     }
-  }, [currentPage, user.accessToken])
+  }, [currentPage, pageSize, user.accessToken])
 
   const loadDetail = useCallback(async () => {
     if (!shipmentId) return
@@ -896,7 +897,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
       <Card className="content-card">
         <Box className="list-toolbar">
           <TextField size="small" placeholder="Search this page…" value={search} onChange={(event) => setSearch(event.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> } }} sx={{ width: { xs: '100%', sm: 300 } }} />
-          <Chip size="small" variant="outlined" label={`${filtered.length} shown`} />
+          <Stack direction="row" spacing={1} alignItems="center"><Chip size="small" variant="outlined" label={`${filtered.length} shown on this page`} /><TextField select size="small" label="Rows" value={pageSize} onChange={(event) => { setLoading(true); setCurrentPage(0); setPageSize(Number(event.target.value)) }} sx={{ width: 105 }}><MenuItem value={10}>10 / page</MenuItem><MenuItem value={20}>20 / page</MenuItem><MenuItem value={50}>50 / page</MenuItem><MenuItem value={100}>100 / page</MenuItem></TextField></Stack>
         </Box>
         {loading ? <LoadingState label="Loading shipments…" /> : filtered.length === 0 ? (
           <EmptyState title={shipments.length ? 'No matching shipments' : 'No shipments yet'} description={shipments.length ? 'Try another shipment number, customer, route, or status.' : isDriver ? 'Shipments assigned to you will appear here.' : 'Create a shipment to start tracking its journey.'} action={canManage && shipments.length === 0 && <Button variant="contained" onClick={() => onNavigate('create-shipment')}>Create shipment</Button>} />

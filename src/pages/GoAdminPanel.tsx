@@ -69,10 +69,54 @@ function Promos({ token }: { token: string }) {
   )
 }
 
-const PRESETS: [string, string, string][] = [
-  ['Lucknow Charbagh', '26.8309', '80.9195'], ['Lucknow Hazratganj', '26.8467', '80.9462'],
-  ['Delhi Connaught Place', '28.6315', '77.2167'], ['Mumbai Bandra', '19.0596', '72.8295'],
-]
+type TestPoint = { orderId: number; status: string; pickupAddress: string; dropAddress: string; pickupLat: number; pickupLng: number; dropLat: number; dropLng: number }
+type DriverState = { latitude: number | null; longitude: number | null; pinned: boolean; activeOrder: TestPoint | null; openRequests: TestPoint[] }
+type Suggestion = { label: string; lat: number; lng: number }
+
+const KM_PER_DEG_LAT = 111.32
+const shortAddress = (text: string) => text.split(',').slice(0, 2).join(',').trim()
+
+/** A point `km` away from `from`, on the straight line toward `to` (fine for the short distances used here). */
+function along(from: { lat: number; lng: number }, to: { lat: number; lng: number }, km: number) {
+  const dLat = (to.lat - from.lat) * KM_PER_DEG_LAT
+  const dLng = (to.lng - from.lng) * KM_PER_DEG_LAT * Math.cos((from.lat * Math.PI) / 180)
+  const total = Math.hypot(dLat, dLng)
+  if (total < 0.001) return from
+  const t = Math.min(1, km / total)
+  return { lat: from.lat + (to.lat - from.lat) * t, lng: from.lng + (to.lng - from.lng) * t }
+}
+
+/** Suggestions that depend on where the driver is now and what job they are on. */
+function buildSuggestions(state: DriverState | null): Suggestion[] {
+  if (!state) return []
+  const out: Suggestion[] = []
+  const here = state.latitude != null && state.longitude != null ? { lat: state.latitude, lng: state.longitude } : null
+  const job = state.activeOrder
+  if (job) {
+    const pickup = { lat: job.pickupLat, lng: job.pickupLng }
+    const drop = { lat: job.dropLat, lng: job.dropLng }
+    if (job.status === 'ASSIGNED') {
+      out.push({ label: `Pickup of #${job.orderId} · ${shortAddress(job.pickupAddress)}`, ...pickup })
+      const near = along(pickup, drop, 0.3)
+      out.push({ label: 'Just after pickup', ...near })
+    }
+    const from = job.status === 'ASSIGNED' ? pickup : (here ?? pickup)
+    for (const km of [10, 5, 3, 2, 1.5, 0.5]) {
+      const point = along(drop, from, km)
+      out.push({ label: `${km} km before drop`, ...point })
+    }
+    out.push({ label: `Drop of #${job.orderId} · ${shortAddress(job.dropAddress)}`, ...drop })
+  } else {
+    for (const r of state.openRequests) out.push({ label: `Pickup of #${r.orderId} · ${shortAddress(r.pickupAddress)}`, lat: r.pickupLat, lng: r.pickupLng })
+    if (here) {
+      const dLat = 2 / KM_PER_DEG_LAT
+      const dLng = 2 / (KM_PER_DEG_LAT * Math.cos((here.lat * Math.PI) / 180))
+      out.push({ label: '2 km north', lat: here.lat + dLat, lng: here.lng }, { label: '2 km south', lat: here.lat - dLat, lng: here.lng },
+        { label: '2 km east', lat: here.lat, lng: here.lng + dLng }, { label: '2 km west', lat: here.lat, lng: here.lng - dLng })
+    }
+  }
+  return out.map((p) => ({ ...p, lat: Number(p.lat.toFixed(5)), lng: Number(p.lng.toFixed(5)) }))
+}
 
 /** Only shown when the backend has GO_TEST_TOOLS_ENABLED=true. Moves a driver without travelling. */
 function TestTools({ token, drivers }: { token: string; drivers: GoDriverOption[] }) {
@@ -81,11 +125,13 @@ function TestTools({ token, drivers }: { token: string; drivers: GoDriverOption[
   const [lat, setLat] = useState('26.8467')
   const [lng, setLng] = useState('80.9462')
   const [note, setNote] = useState('')
+  const { data: state, reload: reloadState } = useAsync(() => (driverId ? api.raw<DriverState>('GET', `/platform/go/test-tools/drivers/${driverId}`, undefined, token) : Promise.resolve(null)), [driverId, token])
   if (!data?.enabled) return null
+  const suggestions = buildSuggestions(state)
 
   async function run(path: string, body?: unknown, done = 'Done') {
     setNote('')
-    try { await api.raw('POST', `/platform/go/test-tools/drivers/${driverId}/${path}`, body ?? {}, token); setNote(done) } catch (e) { setNote(e instanceof Error ? e.message : 'Failed') }
+    try { await api.raw('POST', `/platform/go/test-tools/drivers/${driverId}/${path}`, body ?? {}, token); setNote(done); reloadState() } catch (e) { setNote(e instanceof Error ? e.message : 'Failed') }
   }
 
   return (
@@ -96,8 +142,15 @@ function TestTools({ token, drivers }: { token: string; drivers: GoDriverOption[
         <TextField select size="small" label="Driver" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
           {drivers.map((d) => <MenuItem key={d.id} value={String(d.id)}>{d.name} · {d.phoneNumber}</MenuItem>)}
         </TextField>
+        {driverId && state && (
+          <Typography variant="caption" color="text.secondary">
+            {state.latitude != null ? `Driver is at ${state.latitude}, ${state.longitude}${state.pinned ? ' (fixed by test tool)' : ''}.` : 'This driver has no known location yet. Set one below.'}
+            {state.activeOrder ? ` On order #${state.activeOrder.orderId} (${state.activeOrder.status.toLowerCase().replace('_', ' ')}).` : ' No active job.'}
+          </Typography>
+        )}
+        {!driverId && <Typography variant="caption" color="text.secondary">Pick a driver to see suggestions near them.</Typography>}
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-          {PRESETS.map(([name, la, ln]) => <Chip key={name} label={name} clickable variant="outlined" onClick={() => { setLat(la); setLng(ln) }} />)}
+          {suggestions.map((sug) => <Chip key={sug.label} label={sug.label} clickable variant="outlined" onClick={() => { setLat(String(sug.lat)); setLng(String(sug.lng)) }} />)}
         </Stack>
         <Stack direction="row" spacing={1}>
           <TextField size="small" label="Latitude" value={lat} onChange={(e) => setLat(e.target.value)} />

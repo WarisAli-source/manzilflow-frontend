@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions,
   DialogContent, DialogContentText, DialogTitle, MenuItem, Pagination, Snackbar, Stack, TextField, Typography,
 } from '@mui/material'
 import { api } from '../api'
 import SoundToggle from '../components/SoundToggle'
-import LiveMap, { type LiveMapPoint } from '../components/LiveMap'
+import GoOnlineDriversMap from '../components/GoOnlineDriversMap'
 import { goStatusLabels, goVehicleLabels, money, type GoDriverOption, type GoFare, type GoOrder } from '../go'
 import { playSound, unlockAudio } from '../sound'
 import { formatDateTime } from '../utils'
@@ -386,8 +386,6 @@ export default function GoAdminPanel({ token }: { token: string }) {
       .catch((e) => setError(e.message))
   }, [token, orderPage])
 
-  const onlineDriverPoints = useMemo<LiveMapPoint[]>(() => drivers.filter((d) => d.online && d.latitude != null && d.longitude != null).map((d) => ({ id: 'go-driver-' + d.id, title: d.name, subtitle: d.company + ' · ' + (d.busy ? 'On a delivery' : 'Available'), latitude: d.latitude!, longitude: d.longitude!, recordedAt: d.locationAt ?? undefined, stale: !d.locationAt || Date.now() - new Date(d.locationAt).getTime() > 120000 })), [drivers])
-
   const loadDrivers = useCallback(() => {
     api.raw<GoDriverOption[]>('GET', '/platform/go/drivers', undefined, token)
       .then((list) => {
@@ -427,7 +425,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
       <Fares token={token} />
       <Promos token={token} />
       <TestTools token={token} drivers={drivers} />
-      <Card><CardContent><Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Live online drivers</Typography><Chip size="small" label={onlineDriverPoints.length + ' with GPS'} /></Stack><LiveMap points={onlineDriverPoints} height={360} /></CardContent></Card>
+      <GoOnlineDriversMap drivers={drivers} />
       <Box>
         <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orderTotal} total · {orders.filter((o) => o.status === 'REQUESTED').length} waiting on this page)</Typography>

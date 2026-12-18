@@ -18,7 +18,7 @@ export default function GoOnlineDriversMap({ drivers }: Props) {
 
   return (
     <Card><CardContent>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+      <Stack direction="row" sx={{ mb: 1, justifyContent: "space-between", alignItems: "center" }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Live online drivers</Typography>
         <Chip size="small" label={points.length + ' with GPS'} />
       </Stack>

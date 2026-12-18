@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { Alert, Box, Button, Card, CardContent, Grid, TextField, Typography } from '@mui/material'
+import { Box, Button, Card, CardContent, Grid, TextField, Typography } from '@mui/material'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import { ErrorState, PageHeader } from '../common'
 import type { ShipmentInput } from '../../types'
@@ -34,7 +34,6 @@ export default function ShipmentCreateForm({ form, saving, error, onChange, onSu
               <Grid size={{ xs: 12 }}><TextField fullWidth multiline minRows={2} label="Internal remarks (optional)" value={form.remarks} onChange={(event) => onChange({ remarks: event.target.value })} /></Grid>
             </Grid>
             <Box className="form-actions"><Button onClick={onCancel}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? 'Creating…' : 'Create shipment'}</Button></Box>
-            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
           </Box>
         </CardContent>
       </Card>

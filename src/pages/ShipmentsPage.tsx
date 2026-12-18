@@ -24,6 +24,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader, StatusChip } from '..
 import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
 import { formatDate, formatDateTime, isLocationStale } from '../utils'
 import ShipmentListPanel from '../components/shipments/ShipmentListPanel'
+import ShipmentCreateForm from '../components/shipments/ShipmentCreateForm'
 
 type Props = {
   user: AuthUser
@@ -546,29 +547,14 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
 
   if (create) {
     return (
-      <Box>
-        <Button className="back-button" startIcon={<ArrowBackRoundedIcon />} onClick={() => onNavigate('shipments')}>Back to shipments</Button>
-        <PageHeader eyebrow="SHIPMENT MANAGEMENT" title="Create shipment" description="Capture the delivery details to get this shipment moving." />
-        {error && <Box sx={{ mb: 2 }}><ErrorState message={error} /></Box>}
-        <Card className="content-card form-card">
-          <CardContent>
-            <Box component="form" onSubmit={submitShipment}>
-              <Typography className="form-section-label">CUSTOMER DETAILS</Typography>
-              <Grid container spacing={2.2}>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth label="Customer name" value={form.customerName} onChange={(event) => setForm((current) => ({ ...current, customerName: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth type="tel" label="Receiver phone (E.164)" placeholder="+919876543210" autoComplete="tel" helperText="Include + and the country calling code; e.g. +919876543210." value={form.customerPhone} onChange={(event) => setForm((current) => ({ ...current, customerPhone: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth multiline minRows={2} label="Pickup address" value={form.pickupAddress} onChange={(event) => setForm((current) => ({ ...current, pickupAddress: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth multiline minRows={2} label="Delivery address" value={form.deliveryAddress} onChange={(event) => setForm((current) => ({ ...current, deliveryAddress: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField required fullWidth type="number" label="Weight" slotProps={{ htmlInput: { min: 0.01, step: 'any' } }} value={form.weight || ''} onChange={(event) => setForm((current) => ({ ...current, weight: Number(event.target.value) }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField required fullWidth type="date" label="Estimated delivery" slotProps={{ inputLabel: { shrink: true } }} value={form.estimatedDeliveryDate} onChange={(event) => setForm((current) => ({ ...current, estimatedDeliveryDate: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth label="Shipment description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12 }}><TextField fullWidth multiline minRows={2} label="Internal remarks (optional)" value={form.remarks} onChange={(event) => setForm((current) => ({ ...current, remarks: event.target.value }))} /></Grid>
-              </Grid>
-              <Box className="form-actions"><Button onClick={() => onNavigate('shipments')}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? 'Creating…' : 'Create shipment'}</Button></Box>
-            </Box>
-          </CardContent>
-        </Card>
-      </Box>
+      <ShipmentCreateForm
+        form={form}
+        saving={saving}
+        error={error}
+        onChange={(update) => setForm((current) => ({ ...current, ...update }))}
+        onSubmit={submitShipment}
+        onCancel={() => onNavigate('shipments')}
+      />
     )
   }
 

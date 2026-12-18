@@ -5,9 +5,9 @@ import {
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
-import { EmptyState, ErrorState, PageHeader, StatusChip } from '../components/common'
-import { formatDate } from '../utils'
-import type { Shipment } from '../types'
+import { EmptyState, ErrorState, PageHeader, StatusChip } from '../common'
+import { formatDate } from '../../utils'
+import type { Shipment } from '../../types'
 
 type Props = {
   shipments: Shipment[]

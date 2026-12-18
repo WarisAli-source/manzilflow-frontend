@@ -8,6 +8,25 @@ import SoundToggle from '../components/SoundToggle'
 import { goStatusLabels, goVehicleLabels, money, type GoDriverOption, type GoFare, type GoOrder } from '../go'
 import { playSound, unlockAudio } from '../sound'
 import { formatDateTime } from '../utils'
+import { ErrorState, SkeletonList, StatCard, useAsync } from '../ui'
+
+type GoStats = { total: number; open: number; active: number; delivered: number; cancelled: number; onlineDrivers: number; revenue: number; commission: number; cancellationRate: number; last24h: number }
+
+function StatsRow({ token }: { token: string }) {
+  const { data, error } = useAsync(() => api.raw<GoStats>('GET', '/platform/go/stats', undefined, token), [token])
+  if (error && !data) return <ErrorState message={`Stats unavailable: ${error}`} />
+  if (!data) return <SkeletonList rows={1} height={72} />
+  const tiles: [string, string][] = [
+    ['Waiting', String(data.open)], ['In progress', String(data.active)], ['Delivered', String(data.delivered)],
+    ['Cancelled', `${(data.cancellationRate * 100).toFixed(0)}%`], ['Online drivers', String(data.onlineDrivers)],
+    ['Last 24 h', String(data.last24h)], ['Revenue', money(data.revenue)], ['Commission', money(data.commission)],
+  ]
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 1.5 }}>
+      {tiles.map(([label, value]) => <StatCard key={label} label={label} value={value} />)}
+    </Box>
+  )
+}
 
 function Fares({ token }: { token: string }) {
   const [fares, setFares] = useState<GoFare[]>([])
@@ -245,6 +264,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
           Could not load the driver list, so assigning is unavailable: {driversError}
         </Alert>
       )}
+      <StatsRow token={token} />
       <Fares token={token} />
       <Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orders.filter((o) => o.status === 'REQUESTED').length} waiting for a driver)</Typography>

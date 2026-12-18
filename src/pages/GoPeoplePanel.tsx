@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { api } from '../api'
 import { money } from '../go'
+import { LoadingBlock } from '../ui'
 import { formatDateTime } from '../utils'
 
 interface AppRow { id: number; status: string; fullName: string; email: string; phoneNumber: string; city?: string; vehicleType?: string; vehicleNumber?: string; createdAt: string; submittedAt?: string }
@@ -70,7 +71,7 @@ function ApplicationDialog({ id, token, onClose, onChanged }: { id: number; toke
       <DialogTitle>{app ? `${app.fullName} · ` : ''}{app && <Chip size="small" color={statusColor(app.status)} label={label(app.status)} />}</DialogTitle>
       <DialogContent>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        {!app ? <Typography>Loading…</Typography> : (
+        {!app ? <LoadingBlock /> : (
           <Stack spacing={2.5}>
             {app.reviewNote && <Alert severity="info">Last review note: {app.reviewNote}</Alert>}
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2 }}>

@@ -1,0 +1,52 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      health_url:
+        description: Deployed backend health URL (defaults to BACKEND_HEALTH_URL repository variable)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  backend-health:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deployed backend health
+        env:
+          HEALTH_URL: ${{ inputs.health_url || vars.BACKEND_HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "Provide workflow_dispatch input health_url or set BACKEND_HEALTH_URL."
+            exit 1
+          fi
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --max-time 10 "$HEALTH_URL"; then
+              echo "Backend health check passed."
+              exit 0
+            fi
+            echo "Health check attempt $attempt/12 failed; retrying in 10 seconds."
+            sleep 10
+          done
+          echo "Backend did not become healthy."
+          exit 1

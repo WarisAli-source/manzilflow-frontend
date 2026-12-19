@@ -1,8 +1,7 @@
-import { GridTable } from '../components/grid'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
-  Stack, TextField, Typography,
+  Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { api, ApiError } from '../api'
 import type { AuthUser, InboundItemCondition, InboundReceipt, InboundReceiptInput } from '../types'
@@ -69,13 +68,25 @@ export default function InboundPage({ user }: { user: AuthUser }) {
         {loading ? <LoadingState label="Loading receipts…" /> : receipts.length === 0 ? (
           <EmptyState title="No inbound receipts" description="Goods you record at the warehouse will appear here." />
         ) : (
-          <GridTable columns={[
-            { id: 'receivedAt', name: 'Received', value: (receipt) => receipt.receivedAt, render: (receipt) => formatDateTime(receipt.receivedAt) },
-            { id: 'sender', name: 'Sender', value: (receipt) => receipt.senderName + ' ' + (receipt.senderPhone ?? ''), render: (receipt) => <>{receipt.senderName}{receipt.senderPhone && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{receipt.senderPhone}</Typography>}</> },
-            { id: 'trackingNumber', name: 'Tracking number', value: (receipt) => receipt.trackingNumber || '—' },
-            { id: 'description', name: 'Description', value: (receipt) => receipt.description + ' ' + (receipt.notes ?? ''), render: (receipt) => <>{receipt.description}{receipt.notes && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{receipt.notes}</Typography>}</> },
-            { id: 'itemCondition', name: 'Condition', value: (receipt) => receipt.itemCondition, render: (receipt) => <Chip size="small" color={receipt.itemCondition === 'GOOD' ? 'success' : 'warning'} label={receipt.itemCondition} /> },
-          ]} rows={receipts} />
+          <TableContainer>
+            <Table>
+              <TableHead><TableRow>
+                <TableCell>Received</TableCell><TableCell>Sender</TableCell><TableCell>Tracking number</TableCell>
+                <TableCell>Description</TableCell><TableCell>Condition</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {receipts.map((receipt) => (
+                  <TableRow key={receipt.id}>
+                    <TableCell>{formatDateTime(receipt.receivedAt)}</TableCell>
+                    <TableCell>{receipt.senderName}{receipt.senderPhone && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{receipt.senderPhone}</Typography>}</TableCell>
+                    <TableCell>{receipt.trackingNumber || '—'}</TableCell>
+                    <TableCell>{receipt.description}{receipt.notes && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{receipt.notes}</Typography>}</TableCell>
+                    <TableCell><Chip size="small" color={receipt.itemCondition === 'GOOD' ? 'success' : 'warning'} label={receipt.itemCondition} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
         )}
       </Card>
       <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="sm">

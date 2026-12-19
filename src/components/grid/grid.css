@@ -1,8 +1,0 @@
-.grid-table { width: 100%; overflow-x: auto; }
-.grid-table .gridjs-container { color: inherit; }
-.grid-table .gridjs-wrapper { box-shadow: none; border: 1px solid rgba(128,128,128,.25); border-radius: 8px; }
-.grid-table table.gridjs-table { width: 100%; }
-.grid-table th.gridjs-th, .grid-table td.gridjs-td { font-size: 14px; padding: 10px 14px; }
-.grid-table .gridjs-search { margin-bottom: 10px; }
-.grid-table .gridjs-search-input { width: min(320px, 100%); }
-.grid-table .gridjs-footer { box-shadow: none; border: 0; }

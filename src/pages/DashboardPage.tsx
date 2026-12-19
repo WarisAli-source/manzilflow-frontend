@@ -1,8 +1,7 @@
-import { GridTable } from '../components/grid'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Avatar, Box, Button, Card, CardContent, Chip, Grid, Stack, 
-  Typography,
+  Avatar, Box, Button, Card, CardContent, Chip, Grid, Stack, Table, TableBody,
+  TableCell, TableHead, TableRow, Typography,
 } from '@mui/material'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
@@ -113,13 +112,20 @@ export default function DashboardPage({ user, onNavigate }: Props) {
           <EmptyState title="No shipments yet" description="Your shipments will appear here as soon as your team creates the first one." action={user.role !== 'DRIVER' && <Button onClick={() => onNavigate('create-shipment')}>Create first shipment</Button>} />
         ) : (
           <Box className="table-scroll">
-            <GridTable columns={[
-              { id: 'shipmentNumber', name: 'Shipment', value: (shipment) => shipment.shipmentNumber, render: (shipment) => <Button size="small" onClick={() => onNavigate(`shipment:${shipment.id}`)}>{shipment.shipmentNumber}</Button> },
-              { id: 'customerName', name: 'Customer', value: (shipment) => shipment.customerName },
-              { id: 'route', name: 'Route', value: (shipment) => shipment.pickupAddress + ' → ' + shipment.deliveryAddress },
-              { id: 'date', name: 'Delivery date', value: (shipment) => shipment.estimatedDeliveryDate ?? '', render: (shipment) => formatDate(shipment.estimatedDeliveryDate) },
-              { id: 'status', name: 'Status', value: (shipment) => shipment.status, render: (shipment) => <StatusChip status={shipment.status} /> },
-            ]} rows={shipments.slice(0, 5)} pageSize={5} search={false} />
+            <Table>
+              <TableHead><TableRow><TableCell>Shipment</TableCell><TableCell>Customer</TableCell><TableCell>Route</TableCell><TableCell>Delivery date</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+              <TableBody>
+                {shipments.slice(0, 5).map((shipment) => (
+                  <TableRow key={shipment.id} hover tabIndex={0} aria-label={`Open shipment ${shipment.shipmentNumber}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onNavigate(`shipment:${shipment.id}`) }} onClick={() => onNavigate(`shipment:${shipment.id}`)} className="clickable-row">
+                    <TableCell><Typography sx={{ fontWeight: 700 }} variant="body2">{shipment.shipmentNumber}</Typography></TableCell>
+                    <TableCell>{shipment.customerName}</TableCell>
+                    <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 250 }}>{shipment.pickupAddress} → {shipment.deliveryAddress}</Typography></TableCell>
+                    <TableCell>{formatDate(shipment.estimatedDeliveryDate)}</TableCell>
+                    <TableCell><StatusChip status={shipment.status} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
             {!loading && shipments.length > 0 && <Box className="table-footer"><Chip size="small" variant="outlined" label={`${shipments.length} recent shipments`} /></Box>}
           </Box>
         )}

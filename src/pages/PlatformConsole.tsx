@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, Divider, Drawer, List, ListItemButton, ListItemText,
-  MenuItem, Stack, Switch, Tab, Tabs, TextField, Typography,
+  MenuItem, Stack, Switch, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material'
-import { GridTable } from '../components/grid'
 import { api, ApiError } from '../api'
 import GoAdminPanel from './GoAdminPanel'
 import GoPeoplePanel from './GoPeoplePanel'
@@ -119,14 +118,14 @@ function Companies({ overview, open, create }: { overview: Overview; open: (id: 
         {[['name', 'Name'], ['shipments', 'Busiest'], ['new', 'Newest']].map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}</TextField>
       <Button onClick={exportCsv}>Export CSV</Button><Button variant="contained" onClick={create}>New company</Button>
     </Stack>
-    <GridTable columns={[
-      { id: 'name', name: 'Company', value: (i) => i.name + ' ' + i.email + ' ' + i.phone, render: (i) => <Box onClick={() => open(i.id)} sx={{ cursor: 'pointer' }}><Typography sx={{ fontWeight: 700 }}>{i.name}</Typography><Typography variant="caption" color="text.secondary">{i.email} · {i.phone}</Typography></Box> },
-      { id: 'plan', name: 'Plan', value: (i) => i.planName ?? '', render: (i) => <>{i.planName}{i.monthlyPrice ? ` · ${money(i.monthlyPrice)}` : ''}</> },
-      { id: 'drivers', name: 'Drivers', value: (i) => i.activeDrivers, render: (i) => <>{i.activeDrivers}/{i.maxDrivers ?? '∞'}</> },
-      { id: 'shipments', name: 'Shipments 30d', value: (i) => i.shipmentsLast30Days, render: (i) => <>{i.shipmentsLast30Days}/{i.maxShipmentsPerMonth ?? '∞'}</> },
-      { id: 'billing', name: 'Billing', value: (i) => billingState(i).label, render: (i) => <Chip size="small" color={billingState(i).color} label={billingState(i).label} /> },
-      { id: 'status', name: 'Status', value: (i) => i.active ? 'Active' : 'Inactive', render: (i) => <Chip size="small" color={i.active ? 'success' : 'default'} label={i.active ? 'Active' : 'Inactive'} /> },
-    ]} rows={rows} emptyText="No companies match." />
+    <Box sx={{ overflowX: 'auto' }}><Table size="small"><TableHead><TableRow>{['Company', 'Plan', 'Drivers', 'Shipments 30d', 'Billing', 'Status'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+      <TableBody>{rows.map((i) => <TableRow key={i.id} hover sx={{ cursor: 'pointer' }} onClick={() => open(i.id)}>
+        <TableCell><Typography sx={{ fontWeight: 700 }}>{i.name}</Typography><Typography variant="caption" color="text.secondary">{i.email} · {i.phone}</Typography></TableCell>
+        <TableCell>{i.planName}{i.monthlyPrice ? ` · ${money(i.monthlyPrice)}` : ''}</TableCell>
+        <TableCell>{i.activeDrivers}/{i.maxDrivers ?? '∞'}</TableCell><TableCell>{i.shipmentsLast30Days}/{i.maxShipmentsPerMonth ?? '∞'}</TableCell>
+        <TableCell><Chip size="small" color={billingState(i).color} label={billingState(i).label} /></TableCell>
+        <TableCell><Chip size="small" color={i.active ? 'success' : 'default'} label={i.active ? 'Active' : 'Inactive'} /></TableCell></TableRow>)}</TableBody></Table></Box>
+    {rows.length === 0 && <Typography color="text.secondary" sx={{ py: 2 }}>No companies match.</Typography>}
   </CardContent></Card>
 }
 
@@ -229,13 +228,8 @@ function Billing({ token, overview, open }: { token: string; overview: Overview;
     <Card><CardContent><Typography variant="subtitle2" sx={{ mb: 1 }}>Due or overdue</Typography>
       {due.length === 0 ? <Typography variant="body2" color="text.secondary">No payments are due.</Typography> : due.map((i) => <Stack key={i.id} direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', py: 0.5 }}><Typography variant="body2">{i.name} · {money(i.monthlyPrice)}</Typography><Stack direction="row" spacing={1}><Chip size="small" color={billingState(i).color} label={billingState(i).label} /><Button size="small" onClick={() => open(i.id)}>Open</Button></Stack></Stack>)}</CardContent></Card>
     <Card><CardContent><Typography variant="subtitle2" sx={{ mb: 1 }}>Recent payments</Typography>
-      {payments.length === 0 ? <Typography variant="body2" color="text.secondary">No payments yet. Record one from a company page.</Typography> : <GridTable columns={[
-        { id: 'paidOn', name: 'Date', value: (p) => p.paidOn, render: (p) => formatDate(p.paidOn) },
-        { id: 'company', name: 'Company', value: (p) => p.companyName },
-        { id: 'amount', name: 'Amount', value: (p) => Number(p.amount), render: (p) => money(p.amount) },
-        { id: 'months', name: 'Months', value: (p) => p.months },
-        { id: 'reference', name: 'Reference', value: (p) => p.reference ?? p.method },
-      ]} rows={payments} />}</CardContent></Card>
+      {payments.length === 0 ? <Typography variant="body2" color="text.secondary">No payments yet. Record one from a company page.</Typography> : <Table size="small"><TableHead><TableRow>{['Date', 'Company', 'Amount', 'Months', 'Reference'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+        <TableBody>{payments.map((p) => <TableRow key={p.id}><TableCell>{formatDate(p.paidOn)}</TableCell><TableCell>{p.companyName}</TableCell><TableCell>{money(p.amount)}</TableCell><TableCell>{p.months}</TableCell><TableCell>{p.reference ?? p.method}</TableCell></TableRow>)}</TableBody></Table>}</CardContent></Card>
   </Stack>
 }
 
@@ -266,12 +260,8 @@ function AuditLog({ token }: { token: string }) {
   useEffect(() => { api.raw<Audit[]>('GET', '/platform/audit', undefined, token).then(setRows).catch(() => undefined) }, [token])
   const shown = rows.filter((r) => `${r.action} ${r.detail ?? ''} ${r.actor}`.toLowerCase().includes(search.toLowerCase()))
   return <Card><CardContent><TextField size="small" label="Search activity" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ mb: 2 }} />
-    <GridTable search={false} columns={[
-      { id: 'at', name: 'When', value: (r) => r.at, render: (r) => formatDateTime(r.at) },
-      { id: 'actor', name: 'Who', value: (r) => r.actor.replace('platform:', '') },
-      { id: 'action', name: 'Action', value: (r) => r.action.replaceAll('_', ' ').toLowerCase() },
-      { id: 'detail', name: 'Details', value: (r) => r.detail ?? '' },
-    ]} rows={shown} /></CardContent></Card>
+    <Box sx={{ overflowX: 'auto' }}><Table size="small"><TableHead><TableRow>{['When', 'Who', 'Action', 'Details'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+      <TableBody>{shown.map((r) => <TableRow key={r.id}><TableCell>{formatDateTime(r.at)}</TableCell><TableCell>{r.actor.replace('platform:', '')}</TableCell><TableCell>{r.action.replaceAll('_', ' ').toLowerCase()}</TableCell><TableCell>{r.detail}</TableCell></TableRow>)}</TableBody></Table></Box></CardContent></Card>
 }
 
 export default function PlatformConsole({ session, onSignOut, onOpenWorkspace }: Props) {

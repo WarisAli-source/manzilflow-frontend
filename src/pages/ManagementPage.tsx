@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent,
-  DialogTitle, IconButton, MenuItem, Stack, 
-  TextField, Tooltip, Typography,
+  DialogTitle, IconButton, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
+  TableRow, TextField, Tooltip, Typography,
 } from '@mui/material'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
@@ -11,7 +11,6 @@ import { api, ApiError } from '../api'
 import type { AuthUser, Company, CompanyUpdate, Driver, DriverInput, Role, User, UserInput, Vehicle, VehicleInput } from '../types'
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '../components/common'
 import { formatDate, displayEmail } from '../utils'
-import { GridTable, type GridColumn } from '../components/grid'
 
 export type ManagementSection = 'company' | 'users' | 'drivers' | 'vehicles'
 type FormValues = Record<string, string>
@@ -229,29 +228,42 @@ export default function ManagementPage({ section, user }: Props) {
       ) : (
         <Card className="content-card">
           <Box className="list-toolbar"><Typography variant="body2" color="text.secondary">{rows.length} records</Typography><Chip size="small" variant="outlined" label="Company workspace" /></Box>
-          {section === 'users' && <GridTable columns={[
-            { id: 'name', name: 'Name', value: (r: User) => r.firstName + ' ' + r.lastName + ' ' + displayEmail(r.email), render: (r: User) => <><Typography sx={{ fontWeight: 650 }}>{r.firstName} {r.lastName}</Typography><Typography variant="caption" color="text.secondary">{displayEmail(r.email)}</Typography></> },
-            { id: 'role', name: 'Role', value: (r: User) => roleLabel(r.role), render: (r: User) => <Chip size="small" label={roleLabel(r.role)} variant="outlined" /> },
-            { id: 'driver', name: 'Driver', value: (r: User) => r.driverId ? drivers.find((item) => item.id === r.driverId)?.driverCode ?? `Driver #${r.driverId}` : '—' },
-            { id: 'status', name: 'Status', value: (r: User) => r.enabled ? 'Active' : 'Disabled', render: (r: User) => <Chip size="small" label={r.enabled ? 'Active' : 'Disabled'} color={r.enabled ? 'success' : 'default'} /> },
-            ...(isAdmin ? [actionsColumn<User>(openEdit, setConfirmId)] : []),
-          ]} rows={users} />}
-          {section === 'drivers' && <GridTable columns={[
-            { id: 'name', name: 'Name', value: (r: Driver) => r.firstName + ' ' + r.lastName + ' ' + r.driverCode, render: (r: Driver) => <><Typography sx={{ fontWeight: 650 }}>{r.firstName} {r.lastName}</Typography><Typography variant="caption" color="text.secondary">{r.driverCode}</Typography></> },
-            { id: 'phone', name: 'Phone', value: (r: Driver) => r.phoneNumber },
-            { id: 'license', name: 'License', value: (r: Driver) => r.licenseNumber },
-            { id: 'expiry', name: 'License expiry', value: (r: Driver) => r.licenseExpiryDate, render: (r: Driver) => formatDate(r.licenseExpiryDate) },
-            { id: 'status', name: 'Status', value: (r: Driver) => r.active ? 'Active' : 'Inactive', render: (r: Driver) => <Chip size="small" label={r.active ? 'Active' : 'Inactive'} color={r.active ? 'success' : 'default'} /> },
-            ...(isAdmin ? [actionsColumn<Driver>(openEdit, setConfirmId)] : []),
-          ]} rows={drivers} />}
-          {section === 'vehicles' && <GridTable columns={[
-            { id: 'vehicle', name: 'Vehicle', value: (r: Vehicle) => r.vehicleNumber + ' ' + r.vehicleType, render: (r: Vehicle) => <><Typography sx={{ fontWeight: 650 }}>{r.vehicleNumber}</Typography><Typography variant="caption" color="text.secondary">{r.vehicleType}</Typography></> },
-            { id: 'registration', name: 'Registration', value: (r: Vehicle) => r.registrationNumber },
-            { id: 'capacity', name: 'Capacity', value: (r: Vehicle) => Number(r.capacity), render: (r: Vehicle) => r.capacity.toLocaleString() },
-            { id: 'insurance', name: 'Insurance expiry', value: (r: Vehicle) => r.insuranceExpiryDate, render: (r: Vehicle) => formatDate(r.insuranceExpiryDate) },
-            { id: 'status', name: 'Status', value: (r: Vehicle) => r.active ? 'Active' : 'Inactive', render: (r: Vehicle) => <Chip size="small" label={r.active ? 'Active' : 'Inactive'} color={r.active ? 'success' : 'default'} /> },
-            ...(isAdmin ? [actionsColumn<Vehicle>(openEdit, setConfirmId)] : []),
-          ]} rows={vehicles} />}
+          <Box className="table-scroll">
+            <Table>
+              <TableHead><TableRow>{getColumns(section).map((column) => <TableCell key={column}>{column}</TableCell>)}{isAdmin && <TableCell align="right">Actions</TableCell>}</TableRow></TableHead>
+              <TableBody>
+                {section === 'users' && users.map((record) => (
+                  <TableRow key={record.id}>
+                    <TableCell><Typography sx={{ fontWeight: 650 }}>{record.firstName} {record.lastName}</Typography><Typography variant="caption" color="text.secondary">{displayEmail(record.email)}</Typography></TableCell>
+                    <TableCell><Chip size="small" label={roleLabel(record.role)} variant="outlined" /></TableCell>
+                    <TableCell>{record.driverId ? drivers.find((item) => item.id === record.driverId)?.driverCode ?? `Driver #${record.driverId}` : '—'}</TableCell>
+                    <TableCell><Chip size="small" label={record.enabled ? 'Active' : 'Disabled'} color={record.enabled ? 'success' : 'default'} /></TableCell>
+                    {isAdmin && <ActionCell onEdit={() => openEdit(record)} onDeactivate={() => setConfirmId(record.id)} />}
+                  </TableRow>
+                ))}
+                {section === 'drivers' && drivers.map((record) => (
+                  <TableRow key={record.id}>
+                    <TableCell><Typography sx={{ fontWeight: 650 }}>{record.firstName} {record.lastName}</Typography><Typography variant="caption" color="text.secondary">{record.driverCode}</Typography></TableCell>
+                    <TableCell>{record.phoneNumber}</TableCell>
+                    <TableCell>{record.licenseNumber}</TableCell>
+                    <TableCell>{formatDate(record.licenseExpiryDate)}</TableCell>
+                    <TableCell><Chip size="small" label={record.active ? 'Active' : 'Inactive'} color={record.active ? 'success' : 'default'} /></TableCell>
+                    {isAdmin && <ActionCell onEdit={() => openEdit(record)} onDeactivate={() => setConfirmId(record.id)} />}
+                  </TableRow>
+                ))}
+                {section === 'vehicles' && vehicles.map((record) => (
+                  <TableRow key={record.id}>
+                    <TableCell><Typography sx={{ fontWeight: 650 }}>{record.vehicleNumber}</Typography><Typography variant="caption" color="text.secondary">{record.vehicleType}</Typography></TableCell>
+                    <TableCell>{record.registrationNumber}</TableCell>
+                    <TableCell>{record.capacity.toLocaleString()}</TableCell>
+                    <TableCell>{formatDate(record.insuranceExpiryDate)}</TableCell>
+                    <TableCell><Chip size="small" label={record.active ? 'Active' : 'Inactive'} color={record.active ? 'success' : 'default'} /></TableCell>
+                    {isAdmin && <ActionCell onEdit={() => openEdit(record)} onDeactivate={() => setConfirmId(record.id)} />}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Box>
         </Card>
       )}
 
@@ -303,18 +315,23 @@ export default function ManagementPage({ section, user }: Props) {
   )
 }
 
+function getColumns(section: ManagementSection): string[] {
+  if (section === 'users') return ['Team member', 'Role', 'Linked driver', 'Access']
+  if (section === 'drivers') return ['Driver', 'Phone', 'License number', 'License expiry', 'Status']
+  return ['Vehicle', 'Registration', 'Capacity', 'Insurance expiry', 'Status']
+}
+
 function roleLabel(role: Role): string {
   return role === 'COMPANY_ADMIN' ? 'Company admin' : role === 'DISPATCHER' ? 'Dispatcher' : 'Driver'
 }
 
-function actionsColumn<T extends { id: number }>(onEdit: (record: T) => void, onDeactivate: (id: number) => void): GridColumn<T> {
-  return {
-    id: 'actions', name: 'Actions', sortable: false, value: () => '',
-    render: (record) => (
+function ActionCell({ onEdit, onDeactivate }: { onEdit: () => void; onDeactivate: () => void }) {
+  return (
+    <TableCell align="right">
       <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
-        <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={() => onEdit(record)}><EditOutlinedIcon fontSize="small" /></IconButton></Tooltip>
-        <Tooltip title="Deactivate"><IconButton aria-label="Deactivate" size="small" color="error" onClick={() => onDeactivate(record.id)}><BlockOutlinedIcon fontSize="small" /></IconButton></Tooltip>
+        <Tooltip title="Edit"><IconButton aria-label="Edit" size="small" onClick={onEdit}><EditOutlinedIcon fontSize="small" /></IconButton></Tooltip>
+        <Tooltip title="Deactivate"><IconButton aria-label="Deactivate" size="small" color="error" onClick={onDeactivate}><BlockOutlinedIcon fontSize="small" /></IconButton></Tooltip>
       </Stack>
-    ),
-  }
+    </TableCell>
+  )
 }

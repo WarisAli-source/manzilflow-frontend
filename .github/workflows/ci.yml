@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - name: Type-check shared UI package
+        run: npx tsc -p packages/manzilflow-ui/tsconfig.json
       - name: Install Playwright
         run: npm install --no-save @playwright/test
       - name: Install Chromium

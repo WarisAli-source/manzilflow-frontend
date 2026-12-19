@@ -1,8 +1,9 @@
+import { GridTable } from '../components/grid'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
-  Grid, IconButton, InputAdornment, MenuItem, Stack, Table, TableBody, TableCell, TableHead,
-  TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Grid, IconButton, InputAdornment, MenuItem, Stack, 
+  TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
@@ -339,16 +340,15 @@ export default function InvoicesPage({ user, invoiceId, onNavigate }: Props) {
         ) : filteredInvoices.length === 0 ? (
           <EmptyState title="No matching invoices" description="Try a different invoice or shipment number, or choose another payment status." />
         ) : (
-          <Box className="table-scroll"><Table>
-            <TableHead><TableRow><TableCell>Invoice</TableCell><TableCell>Shipment</TableCell><TableCell>Invoice date</TableCell><TableCell>Total amount</TableCell><TableCell>Payment status</TableCell><TableCell>Download</TableCell><TableCell /></TableRow></TableHead>
-            <TableBody>{filteredInvoices.map((item) => <TableRow key={item.id} hover className="clickable-row" tabIndex={0} aria-label={`Open invoice ${item.invoiceNumber}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onNavigate(`invoice:${item.id}`) }} onClick={() => onNavigate(`invoice:${item.id}`)}>
-              <TableCell><Typography sx={{ fontWeight: 700 }} variant="body2">{item.invoiceNumber}</Typography></TableCell>
-              <TableCell>{item.shipmentNumber}</TableCell><TableCell>{formatDate(item.invoiceDate)}</TableCell><TableCell><Typography sx={{ fontWeight: 650 }}>{formatCurrency(item.totalAmount, item.currencyCode)}</Typography></TableCell>
-              <TableCell><StatusChip status={item.paymentStatus} /></TableCell>
-              <TableCell><IconButton aria-label={`Download ${item.invoiceNumber} PDF`} size="small" disabled={downloadingId === item.id} onClick={(event) => { event.stopPropagation(); void downloadPdf(item) }}><DownloadRoundedIcon fontSize="small" /></IconButton></TableCell>
-              <TableCell><IconButton aria-label={`Open ${item.invoiceNumber}`} size="small" onClick={() => onNavigate(`invoice:${item.id}`)}><ArrowForwardRoundedIcon fontSize="small" /></IconButton></TableCell>
-            </TableRow>)}</TableBody>
-          </Table></Box>
+          <GridTable search={false} columns={[
+            { id: 'invoiceNumber', name: 'Invoice', value: (item) => item.invoiceNumber, render: (item) => <Typography sx={{ fontWeight: 700 }} variant="body2">{item.invoiceNumber}</Typography> },
+            { id: 'shipmentNumber', name: 'Shipment', value: (item) => item.shipmentNumber },
+            { id: 'invoiceDate', name: 'Invoice date', value: (item) => item.invoiceDate, render: (item) => formatDate(item.invoiceDate) },
+            { id: 'totalAmount', name: 'Total amount', value: (item) => Number(item.totalAmount), render: (item) => <Typography sx={{ fontWeight: 650 }}>{formatCurrency(item.totalAmount, item.currencyCode)}</Typography> },
+            { id: 'paymentStatus', name: 'Payment status', value: (item) => item.paymentStatus, render: (item) => <StatusChip status={item.paymentStatus} /> },
+            { id: 'download', name: 'Download', sortable: false, value: () => '', render: (item) => <IconButton aria-label={`Download ${item.invoiceNumber} PDF`} size="small" disabled={downloadingId === item.id} onClick={() => void downloadPdf(item)}><DownloadRoundedIcon fontSize="small" /></IconButton> },
+            { id: 'open', name: '', sortable: false, value: () => '', render: (item) => <IconButton aria-label={`Open ${item.invoiceNumber}`} size="small" onClick={() => onNavigate(`invoice:${item.id}`)}><ArrowForwardRoundedIcon fontSize="small" /></IconButton> },
+          ]} rows={filteredInvoices} />
         )}
       </Card>
       <Dialog open={createOpen} onClose={() => !saving && setCreateOpen(false)} fullWidth maxWidth="sm">

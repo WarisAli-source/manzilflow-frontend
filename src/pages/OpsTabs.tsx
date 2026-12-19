@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
+  Alert, Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
 import QRCode from 'qrcode'
 import { api } from '../api'
+import { GridTable } from '../components/grid'
 
 const money = (value: number) => `₹${Number(value).toFixed(2)}`
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
@@ -89,15 +90,16 @@ export function CodTab({ token }: { token: string }) {
       <TextField size="small" type="number" label="COD amount ₹" value={amount} onChange={(e) => setAmount(e.target.value)} />
       <Button variant="contained" disabled={!shipmentId || !amount} onClick={() => void call('PUT', `/cod/shipments/${shipmentId}`, { amount: Number(amount) })}>Set COD</Button>
     </Stack>
-    <Table size="small"><TableHead><TableRow><TableCell>Shipment</TableCell><TableCell>Amount</TableCell><TableCell>Driver</TableCell><TableCell>Status</TableCell><TableCell /></TableRow></TableHead>
-      <TableBody>{rows.map((row) => <TableRow key={row.id}>
-        <TableCell>{row.shipmentNumber}</TableCell><TableCell>{money(row.amount)}</TableCell><TableCell>{row.driverName ?? '—'}</TableCell>
-        <TableCell><Chip size="small" label={row.status.replaceAll('_', ' ').toLowerCase()} />{row.remittanceRef ? ` ref ${row.remittanceRef}` : ''}</TableCell>
-        <TableCell>
-          {row.status === 'COLLECTED' && <Button size="small" onClick={() => void call('POST', `/cod/${row.id}/handover`)}>Cash received from driver</Button>}
-          {row.status === 'HANDED_OVER' && <Button size="small" onClick={() => { const reference = window.prompt('Payment reference (UTR / cheque no.)'); if (reference) void call('POST', `/cod/${row.id}/remit`, { reference }) }}>Paid to sender</Button>}
-        </TableCell>
-      </TableRow>)}</TableBody></Table>
+    <GridTable columns={[
+      { id: 'shipmentNumber', name: 'Shipment', value: (row) => row.shipmentNumber },
+      { id: 'amount', name: 'Amount', value: (row) => Number(row.amount), render: (row) => money(row.amount) },
+      { id: 'driverName', name: 'Driver', value: (row) => row.driverName ?? '—' },
+      { id: 'status', name: 'Status', value: (row) => row.status, render: (row) => <><Chip size="small" label={row.status.replaceAll('_', ' ').toLowerCase()} />{row.remittanceRef ? ` ref ${row.remittanceRef}` : ''}</> },
+      { id: 'action', name: '', sortable: false, value: () => '', render: (row) => <>
+        {row.status === 'COLLECTED' && <Button size="small" onClick={() => void call('POST', `/cod/${row.id}/handover`)}>Cash received from driver</Button>}
+        {row.status === 'HANDED_OVER' && <Button size="small" onClick={() => { const reference = window.prompt('Payment reference (UTR / cheque no.)'); if (reference) void call('POST', `/cod/${row.id}/remit`, { reference }) }}>Paid to sender</Button>}
+      </> },
+    ]} rows={rows} />
   </Stack>
 }
 
@@ -139,11 +141,14 @@ export function RateCardsTab({ token, admin }: { token: string; admin: boolean }
       <TextField size="small" type="number" label="Per km ₹" value={form.perKm} onChange={(e) => setForm({ ...form, perKm: e.target.value })} />
       <Button variant="contained" disabled={!form.name || !form.baseCharge || !form.perKg || !form.perKm} onClick={() => void add()}>Add</Button>
     </Stack>}
-    <Table size="small"><TableHead><TableRow><TableCell>Name</TableCell><TableCell>Up to kg</TableCell><TableCell>Base</TableCell><TableCell>Per kg</TableCell><TableCell>Per km</TableCell><TableCell /></TableRow></TableHead>
-      <TableBody>{cards.map((card) => <TableRow key={card.id}>
-        <TableCell>{card.name}</TableCell><TableCell>{card.maxWeightKg ?? 'any'}</TableCell><TableCell>{money(card.baseCharge)}</TableCell><TableCell>{money(card.perKg)}</TableCell><TableCell>{money(card.perKm)}</TableCell>
-        <TableCell>{admin && <Button size="small" color="error" onClick={() => void remove(card.id)}>Delete</Button>}</TableCell>
-      </TableRow>)}</TableBody></Table>
+    <GridTable columns={[
+      { id: 'name', name: 'Name', value: (card) => card.name },
+      { id: 'maxWeightKg', name: 'Up to kg', value: (card) => card.maxWeightKg ?? 'any' },
+      { id: 'baseCharge', name: 'Base', value: (card) => Number(card.baseCharge), render: (card) => money(card.baseCharge) },
+      { id: 'perKg', name: 'Per kg', value: (card) => Number(card.perKg), render: (card) => money(card.perKg) },
+      { id: 'perKm', name: 'Per km', value: (card) => Number(card.perKm), render: (card) => money(card.perKm) },
+      { id: 'action', name: '', sortable: false, value: () => '', render: (card) => admin ? <Button size="small" color="error" onClick={() => void remove(card.id)}>Delete</Button> : null },
+    ]} rows={cards} />
     <Typography variant="subtitle2">Quick quote</Typography>
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }}>
       <TextField size="small" type="number" label="Weight kg" value={quote.weightKg} onChange={(e) => setQuote({ ...quote, weightKg: e.target.value })} />

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CodTab, LabelsTab, NdrTab, RateCardsTab } from './OpsTabs'
 import {
-  Alert, Box, Button, Card, CardContent, Rating, Stack, Tab, Table, TableBody, TableCell, TableHead,
-  TableRow, Tabs, TextField, Typography,
+  Alert, Box, Button, Card, CardContent, Rating, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material'
 import { api, ApiError } from '../api'
 import type { AuthUser } from '../types'
 import { PageHeader, LoadingState } from '../components/common'
 import { t } from '../i18n'
+import { GridTable, type GridColumn } from '../components/grid'
 
 type Row = Record<string, string | number | boolean | null>
 type Field = { key: string; label: string; type?: string }
@@ -26,9 +26,12 @@ function useList(path: string, token: string) {
 }
 
 function DataTable({ columns, rows }: { columns: { key: string; label: string; format?: (row: Row) => ReactNode }[]; rows: Row[] }) {
-  if (!rows.length) return <Typography color="text.secondary" sx={{ py: 2 }}>Nothing here yet.</Typography>
-  return <Box sx={{ overflowX: 'auto' }}><Table size="small"><TableHead><TableRow>{columns.map((c) => <TableCell key={c.key}>{c.label}</TableCell>)}</TableRow></TableHead>
-    <TableBody>{rows.map((row, index) => <TableRow key={String(row.id ?? index)}>{columns.map((c) => <TableCell key={c.key}>{c.format ? c.format(row) : String(row[c.key] ?? '')}</TableCell>)}</TableRow>)}</TableBody></Table></Box>
+  const gridColumns: GridColumn<Row>[] = columns.map((c) => ({
+    id: c.key, name: c.label,
+    value: (row) => { const v = row[c.key]; return typeof v === 'number' ? v : String(v ?? '') },
+    render: c.format,
+  }))
+  return <GridTable columns={gridColumns} rows={rows} emptyText="Nothing here yet." />
 }
 
 function AddForm({ fields, onSubmit, label = 'Add' }: { fields: Field[]; onSubmit: (values: Record<string, string>) => Promise<void>; label?: string }) {

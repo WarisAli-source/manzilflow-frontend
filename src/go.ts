@@ -10,6 +10,7 @@ export interface GoOrder {
   dropAddress: string
   dropLat: number
   dropLng: number
+  stops?: { address: string; latitude: number; longitude: number }[]
   itemDescription?: string | null
   receiverName: string
   receiverPhone: string
@@ -65,6 +66,9 @@ export interface GoDriverOption {
   online?: boolean
   busy?: boolean
   vehicleType?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  locationAt?: string | null
 }
 
 export const goStatusLabels: Record<GoStatus, string> = {

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, InputAdornment,
-  DialogTitle, Divider, Grid, IconButton, MenuItem, Stack, Table, TableBody, TableCell,
-  TableHead, TableRow, TextField, Tooltip, Typography, Pagination,
+  Alert, Box, Button, Card, CardContent, Dialog, DialogActions, DialogContent,
+  DialogTitle, Divider, Grid, IconButton, MenuItem, Stack, TextField, Tooltip, Typography,
 } from '@mui/material'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 import AssignmentIndOutlinedIcon from '@mui/icons-material/AssignmentIndOutlined'
@@ -16,7 +14,6 @@ import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined'
 import GpsFixedOutlinedIcon from '@mui/icons-material/GpsFixedOutlined'
 import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import { api, ApiError } from '../api'
 import type {
   AssignmentInput, AuthUser, CustomerShipmentInvitationEvent, DeliveryExceptionInput,
@@ -26,6 +23,9 @@ import type {
 import { EmptyState, ErrorState, LoadingState, PageHeader, StatusChip } from '../components/common'
 import LiveMap, { type LiveMapPoint, type LiveMapRoute } from '../components/LiveMap'
 import { formatDate, formatDateTime, isLocationStale } from '../utils'
+import ShipmentListPanel from '../components/shipments/ShipmentListPanel'
+import ShipmentCreateForm from '../components/shipments/ShipmentCreateForm'
+import { AssignmentHistoryCard, ShipmentTimelineCard } from '../components/shipments/ShipmentHistoryPanels'
 
 type Props = {
   user: AuthUser
@@ -61,6 +61,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
   const [shipments, setShipments] = useState<Shipment[]>([])
   const [totalPages, setTotalPages] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
+  const [pageSize, setPageSize] = useState(20)
   const [detail, setDetail] = useState<Shipment | null>(null)
   const [tracking, setTracking] = useState<TrackingInfo | null>(null)
   const [trackingError, setTrackingError] = useState('')
@@ -107,7 +108,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
 
   const loadList = useCallback(async () => {
     try {
-      const result = await api.shipments(user.accessToken, currentPage)
+      const result = await api.shipments(user.accessToken, currentPage, pageSize)
       setShipments(result.content)
       setTotalPages(result.totalPages)
     } catch (caught) {
@@ -115,7 +116,7 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
     } finally {
       setLoading(false)
     }
-  }, [currentPage, user.accessToken])
+  }, [currentPage, pageSize, user.accessToken])
 
   const loadDetail = useCallback(async () => {
     if (!shipmentId) return
@@ -547,29 +548,14 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
 
   if (create) {
     return (
-      <Box>
-        <Button className="back-button" startIcon={<ArrowBackRoundedIcon />} onClick={() => onNavigate('shipments')}>Back to shipments</Button>
-        <PageHeader eyebrow="SHIPMENT MANAGEMENT" title="Create shipment" description="Capture the delivery details to get this shipment moving." />
-        {error && <Box sx={{ mb: 2 }}><ErrorState message={error} /></Box>}
-        <Card className="content-card form-card">
-          <CardContent>
-            <Box component="form" onSubmit={submitShipment}>
-              <Typography className="form-section-label">CUSTOMER DETAILS</Typography>
-              <Grid container spacing={2.2}>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth label="Customer name" value={form.customerName} onChange={(event) => setForm((current) => ({ ...current, customerName: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth type="tel" label="Receiver phone (E.164)" placeholder="+919876543210" autoComplete="tel" helperText="Include + and the country calling code; e.g. +919876543210." value={form.customerPhone} onChange={(event) => setForm((current) => ({ ...current, customerPhone: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth multiline minRows={2} label="Pickup address" value={form.pickupAddress} onChange={(event) => setForm((current) => ({ ...current, pickupAddress: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 6 }}><TextField required fullWidth multiline minRows={2} label="Delivery address" value={form.deliveryAddress} onChange={(event) => setForm((current) => ({ ...current, deliveryAddress: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField required fullWidth type="number" label="Weight" slotProps={{ htmlInput: { min: 0.01, step: 'any' } }} value={form.weight || ''} onChange={(event) => setForm((current) => ({ ...current, weight: Number(event.target.value) }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField required fullWidth type="date" label="Estimated delivery" slotProps={{ inputLabel: { shrink: true } }} value={form.estimatedDeliveryDate} onChange={(event) => setForm((current) => ({ ...current, estimatedDeliveryDate: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth label="Shipment description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></Grid>
-                <Grid size={{ xs: 12 }}><TextField fullWidth multiline minRows={2} label="Internal remarks (optional)" value={form.remarks} onChange={(event) => setForm((current) => ({ ...current, remarks: event.target.value }))} /></Grid>
-              </Grid>
-              <Box className="form-actions"><Button onClick={() => onNavigate('shipments')}>Cancel</Button><Button type="submit" variant="contained" disabled={saving}>{saving ? 'Creating…' : 'Create shipment'}</Button></Box>
-            </Box>
-          </CardContent>
-        </Card>
-      </Box>
+      <ShipmentCreateForm
+        form={form}
+        saving={saving}
+        error={error}
+        onChange={(update) => setForm((current) => ({ ...current, ...update }))}
+        onSubmit={submitShipment}
+        onCancel={() => onNavigate('shipments')}
+      />
     )
   }
 
@@ -679,40 +665,8 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
             {detail.status === 'OUT_FOR_DELIVERY' && <Alert severity="info" sx={{ mt: 2 }}>
               To confirm delivery, upload a delivery proof document, then enter the receiver’s six-digit code when updating the status. The receiver can see their code only in the customer portal.
             </Alert>}
-            <Card className="content-card" sx={{ mt: 2.5 }}>
-              <Box className="card-heading"><Box><Typography variant="h6">Shipment timeline</Typography><Typography variant="body2" color="text.secondary">Every recorded status change.</Typography></Box></Box>
-              <CardContent sx={{ pt: 0 }}>
-                {detail.timeline.length === 0 ? <EmptyState title="No timeline events" description="Shipment status changes will appear here." /> : (
-                  <Box className="timeline">
-                    {detail.timeline.map((event, index) => (
-                      <Box className="timeline-item" key={`${event.changedAt}-${event.newStatus}-${index}`}>
-                        <span className={`timeline-dot ${event.newStatus === detail.status ? 'current' : ''}`} />
-                        <Box className="timeline-content"><Stack direction="row" sx={{ gap: 2, justifyContent: 'space-between', flexWrap: 'wrap' }}><Typography sx={{ fontWeight: 700 }}>{statusNames[event.newStatus]}</Typography><Typography variant="caption" color="text.secondary">{formatDateTime(event.changedAt)}</Typography></Stack>{event.remarks && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.4 }}>{event.remarks}</Typography>}</Box>
-                      </Box>
-                    ))}
-                  </Box>
-                )}
-              </CardContent>
-            </Card>
-            {assignmentHistory.length > 0 && <Card className="content-card" sx={{ mt: 2.5 }}>
-              <Box className="card-heading"><Box><Typography variant="h6">Assignment history</Typography><Typography variant="body2" color="text.secondary">Recorded driver and vehicle changes.</Typography></Box></Box>
-              <CardContent sx={{ pt: 0 }}>
-                <Stack spacing={1.5}>
-                  {assignmentHistory.map((item, index) => <Box className="assignment-history-row" key={`${item.changedAt}-${index}`}>
-                    <span className="timeline-dot" />
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 650 }}>
-                        Driver #{item.previousDriverId ?? '—'} → #{item.newDriverId ?? '—'}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        Vehicle #{item.previousVehicleId ?? '—'} → #{item.newVehicleId ?? '—'}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">{formatDateTime(item.changedAt)} · User #{item.actorUserId}</Typography>
-                    </Box>
-                  </Box>)}
-                </Stack>
-              </CardContent>
-            </Card>}
+            <ShipmentTimelineCard events={detail.timeline} currentStatus={detail.status} statusNames={statusNames} />
+            <AssignmentHistoryCard history={assignmentHistory} />
           </Grid>
           <Grid size={{ xs: 12, lg: 4 }}>
             {detail.status === 'DELIVERED' && <Card className="content-card" sx={{ mb: 2.5 }}>
@@ -884,51 +838,25 @@ export default function ShipmentsPage({ user, shipmentId, create = false, onNavi
   }
 
   return (
-    <Box>
-      <PageHeader
-        eyebrow={isDriver ? 'YOUR ROUTE' : 'SHIPMENT MANAGEMENT'}
-        title={isDriver ? 'My assigned shipments' : 'Shipments'}
-        description={isDriver ? 'Everything assigned to you, from pickup through delivery.' : 'Create, assign, and follow every shipment in your operation.'}
-        action={canManage && <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => onNavigate('create-shipment')}>Create shipment</Button>}
-      />
-      {notice && <Alert severity="success" sx={{ mb: 2.5 }} onClose={() => setNotice('')}>{notice}</Alert>}
-      {error && <Box sx={{ mb: 2.5 }}><ErrorState message={error} retry={() => { setLoading(true); setError(''); void loadList() }} /></Box>}
-      <Card className="content-card">
-        <Box className="list-toolbar">
-          <TextField size="small" placeholder="Search this page…" value={search} onChange={(event) => setSearch(event.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRoundedIcon fontSize="small" /></InputAdornment> } }} sx={{ width: { xs: '100%', sm: 300 } }} />
-          <Chip size="small" variant="outlined" label={`${filtered.length} shown`} />
-        </Box>
-        {loading ? <LoadingState label="Loading shipments…" /> : filtered.length === 0 ? (
-          <EmptyState title={shipments.length ? 'No matching shipments' : 'No shipments yet'} description={shipments.length ? 'Try another shipment number, customer, route, or status.' : isDriver ? 'Shipments assigned to you will appear here.' : 'Create a shipment to start tracking its journey.'} action={canManage && shipments.length === 0 && <Button variant="contained" onClick={() => onNavigate('create-shipment')}>Create shipment</Button>} />
-        ) : (
-          <Box className="table-scroll"><Table>
-            <TableHead><TableRow><TableCell>Shipment</TableCell><TableCell>Customer</TableCell><TableCell>Route</TableCell><TableCell>Driver / vehicle</TableCell><TableCell>Est. delivery</TableCell><TableCell>Status</TableCell><TableCell /></TableRow></TableHead>
-            <TableBody>{filtered.map((shipment) => (
-              <TableRow key={shipment.id} hover className="clickable-row" tabIndex={0} aria-label={`Open shipment ${shipment.shipmentNumber}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') onNavigate(`shipment:${shipment.id}`) }} onClick={() => onNavigate(`shipment:${shipment.id}`)}>
-                <TableCell><Typography sx={{ fontWeight: 700 }} variant="body2">{shipment.shipmentNumber}</Typography></TableCell>
-                <TableCell><Typography variant="body2" sx={{ fontWeight: 600 }}>{shipment.customerName}</Typography><Typography variant="caption" color="text.secondary">{shipment.customerPhone}</Typography></TableCell>
-                <TableCell><Typography variant="body2" noWrap sx={{ maxWidth: 250 }}>{shipment.pickupAddress}</Typography><Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', maxWidth: 250 }}>to {shipment.deliveryAddress}</Typography></TableCell>
-                <TableCell><Typography variant="body2">{shipment.assignedDriverName ?? 'Unassigned'}</Typography><Typography variant="caption" color="text.secondary">{shipment.assignedVehicleNumber ?? '—'}</Typography></TableCell>
-                <TableCell>{formatDate(shipment.estimatedDeliveryDate)}</TableCell>
-                <TableCell><StatusChip status={shipment.status} /></TableCell>
-                <TableCell><IconButton aria-label={`Open ${shipment.shipmentNumber}`} size="small" onClick={() => onNavigate(`shipment:${shipment.id}`)}><ArrowForwardRoundedIcon fontSize="small" /></IconButton></TableCell>
-              </TableRow>
-            ))}</TableBody>
-          </Table></Box>
-        )}
-        {!loading && totalPages > 1 && <Box className="shipment-pagination">
-          <Typography variant="caption" color="text.secondary">Page {currentPage + 1} of {totalPages}</Typography>
-          <Pagination
-            count={totalPages}
-            page={currentPage + 1}
-            onChange={(_, value) => { setLoading(true); setCurrentPage(value - 1) }}
-            color="primary"
-            size="small"
-            aria-label="Shipment pages"
-          />
-        </Box>}
-      </Card>
-    </Box>
+    <ShipmentListPanel
+      shipments={shipments}
+      filtered={filtered}
+      loading={loading}
+      totalPages={totalPages}
+      currentPage={currentPage}
+      pageSize={pageSize}
+      search={search}
+      isDriver={isDriver}
+      canManage={canManage}
+      notice={notice}
+      error={error}
+      onNoticeClose={() => setNotice('')}
+      onRetry={() => { setLoading(true); setError(''); void loadList() }}
+      onSearchChange={setSearch}
+      onPageSizeChange={(size) => { setLoading(true); setCurrentPage(0); setPageSize(size) }}
+      onPageChange={(page) => { setLoading(true); setCurrentPage(page - 1) }}
+      onNavigate={onNavigate}
+    />
   )
 }
 

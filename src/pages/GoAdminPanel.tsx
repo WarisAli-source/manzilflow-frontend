@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogContentText, DialogTitle, MenuItem, Snackbar, Stack, TextField, Typography,
+  DialogContent, DialogContentText, DialogTitle, MenuItem, Pagination, Snackbar, Stack, TextField, Typography,
 } from '@mui/material'
 import { api } from '../api'
 import SoundToggle from '../components/SoundToggle'
+import GoOnlineDriversMap from '../components/GoOnlineDriversMap'
 import { goStatusLabels, goVehicleLabels, money, type GoDriverOption, type GoFare, type GoOrder } from '../go'
 import { playSound, unlockAudio } from '../sound'
 import { formatDateTime } from '../utils'
 import { DataTable, ErrorState, SkeletonList, StatCard, useAsync, type Column } from '../ui'
+
+type GoOrderPage = { content: GoOrder[]; totalPages: number; totalElements: number; number: number; size: number }
 
 type GoStats = { total: number; open: number; active: number; delivered: number; cancelled: number; onlineDrivers: number; revenue: number; commission: number; cancellationRate: number; last24h: number }
 
@@ -349,6 +352,9 @@ function OrderRow({ order, drivers, driversError, token, onChange }: {
 
 export default function GoAdminPanel({ token }: { token: string }) {
   const [orders, setOrders] = useState<GoOrder[]>([])
+  const [orderPage, setOrderPage] = useState(0)
+  const [orderTotalPages, setOrderTotalPages] = useState(0)
+  const [orderTotal, setOrderTotal] = useState(0)
   const [drivers, setDrivers] = useState<GoDriverOption[]>([])
   const [error, setError] = useState('')
   const [driversError, setDriversError] = useState('')
@@ -356,9 +362,12 @@ export default function GoAdminPanel({ token }: { token: string }) {
   const knownRequestedIds = useRef<Set<number> | null>(null)
 
   const loadOrders = useCallback(() => {
-    api.raw<GoOrder[]>('GET', '/platform/go/orders', undefined, token)
-      .then((list) => {
+    api.raw<GoOrderPage>('GET', `/platform/go/orders/page?page=${orderPage}&size=20`, undefined, token)
+      .then((result) => {
+        const list = result.content
         setOrders(list)
+        setOrderTotalPages(result.totalPages)
+        setOrderTotal(result.totalElements)
         const requested = list.filter((order) => order.status === 'REQUESTED')
         if (knownRequestedIds.current === null) {
           // First load is a silent baseline: orders already waiting don't ring.
@@ -375,7 +384,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
         }
       })
       .catch((e) => setError(e.message))
-  }, [token])
+  }, [token, orderPage])
 
   const loadDrivers = useCallback(() => {
     api.raw<GoDriverOption[]>('GET', '/platform/go/drivers', undefined, token)
@@ -416,9 +425,10 @@ export default function GoAdminPanel({ token }: { token: string }) {
       <Fares token={token} />
       <Promos token={token} />
       <TestTools token={token} drivers={drivers} />
+      <GoOnlineDriversMap drivers={drivers} />
       <Box>
         <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orders.filter((o) => o.status === 'REQUESTED').length} waiting for a driver)</Typography>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orderTotal} total · {orders.filter((o) => o.status === 'REQUESTED').length} waiting on this page)</Typography>
         {orders.length === 0 && <Typography color="text.secondary">No Go orders yet.</Typography>}
         {orders.map((order) => (
           <OrderRow
@@ -430,6 +440,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
             onChange={load}
           />
         ))}
+        {orderTotalPages > 1 && <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: "center", justifyContent: "flex-end" }}><Typography variant="caption" color="text.secondary">Page {orderPage + 1} of {orderTotalPages}</Typography><Pagination count={orderTotalPages} page={orderPage + 1} onChange={(_, value) => setOrderPage(value - 1)} size="small" color="primary" /></Stack>}
       </Box>
       <Snackbar
         open={Boolean(newOrderNotice)}

@@ -1,0 +1,31 @@
+name: Publish private UI package
+
+on:
+  push:
+    tags:
+      - "ui-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build package
+        run: npx tsc -p packages/manzilflow-ui/tsconfig.json
+      - name: Publish to GitHub Packages
+        working-directory: packages/manzilflow-ui
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "@warisali-source:registry=https://npm.pkg.github.com" >> .npmrc
+          npm publish

@@ -441,7 +441,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
         <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orderTotal} total · {orders.filter((o) => o.status === 'REQUESTED').length} waiting on this page)</Typography>
         <GridTable<GoOrder>
-          key={gridVersion}
+          key={gridVersion + "-" + orderTotal}
           columns={orderColumns}
           server={{ url: '/platform/go/orders/page', token }}
           pageSize={20}

@@ -1,26 +1,25 @@
-import { useMemo, type ReactNode } from 'react'
-import { Grid, _ } from 'gridjs-react'
-import 'gridjs/dist/theme/mermaid.css'
-import './grid.css'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Typography,
+} from '@mui/material'
+import { api } from '../../api'
 
 export type GridColumn<T> = {
   /** Unique column id. In server mode this is the sort field sent to the API. */
   id: string
   name: string
-  /** Plain value used for searching and sorting (client mode) and as the cell value. */
+  /** Plain value used for searching and sorting. */
   value: (row: T) => string | number
   /** Optional rich cell content; falls back to the plain value. */
   render?: (row: T) => ReactNode
   sortable?: boolean
-  width?: string
 }
 
-/** Server mode: Grid.js asks the API for each page, search term and sort. */
+/** Server mode: the API pages, searches and sorts. Expects a Spring `Page` and `page`, `size`, `q`, `sort=field,dir`. */
 export type GridServer = {
-  /** Endpoint returning `{ content: T[], totalElements: number }` (Spring Page). */
+  /** Path after /api/v1, for example `/platform/go/orders/page`. */
   url: string
-  token?: string
-  /** Extra query parameters. */
+  token: string
   params?: Record<string, string>
 }
 
@@ -34,75 +33,102 @@ type Props<T> = {
   emptyText?: string
 }
 
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+type Page<T> = { content: T[]; totalElements: number }
 
-function withQuery(url: string, params: Record<string, string | number | undefined>) {
-  const query = Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
-    .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v))).join('&')
-  return query ? url + (url.includes('?') ? '&' : '?') + query : url
+function compare(a: string | number, b: string | number) {
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
 }
 
 /**
- * Generic Grid.js table with searching, sorting and pagination.
+ * Generic table with searching, sorting and pagination, in the app's MUI styling.
  * Pass `rows` for in-memory data, or `server` to page, search and sort on the API.
  */
 export default function GridTable<T>({ columns, rows = [], server, pageSize = 10, search = true, emptyText = 'Nothing here yet.' }: Props<T>) {
-  // Rebuild the Grid.js config only when the data (or server query) really changes, so parent
-  // re-renders and polling don't reset the user's page, search or sort.
-  const signature = server
-    ? JSON.stringify([server.url, server.token, server.params, pageSize, search, emptyText, columns.map((c) => c.id + c.name)])
-    : JSON.stringify([rows.map((row) => columns.map((c) => c.value(row))), columns.map((c) => c.id + c.name), pageSize, search, emptyText])
-  const config = useMemo(() => {
-    const language = { noRecordsFound: emptyText, search: { placeholder: 'Search…' } }
-    const sortable = columns.map((c) => c.sortable !== false)
-    if (!server) {
-      const cols = [
-        ...columns.map((c, i) => ({
-          id: c.id, name: c.name, sort: sortable[i], width: c.width,
-          formatter: c.render ? (_cell: unknown, row: { cells: { data: unknown }[] }) => _(c.render!(rows[row.cells[columns.length].data as number])) : undefined,
-        })),
-        { id: '__index', name: '', hidden: true },
-      ]
-      const data = rows.map((row, index) => [...columns.map((c) => c.value(row)), index])
-      return { columns: cols, data, search, sort: true, pagination: { limit: pageSize }, language }
-    }
-    const headers = server.token ? { Authorization: 'Bearer ' + server.token } : undefined
-    const base = API_BASE + '/api/v1' + server.url
-    const cols = columns.map((c, i) => ({
-      id: c.id, name: c.name, sort: sortable[i], width: c.width,
-      formatter: c.render ? (_cell: unknown, row: { cells: { data: unknown }[] }) => _(c.render!(row.cells[columns.length].data as T)) : undefined,
-    }))
-    cols.push({ id: '__row', name: '', hidden: true } as never)
-    return {
-      columns: cols,
-      search: search ? { server: { url: (prev: string, keyword: string) => withQuery(prev, { q: keyword }) } } : false,
-      sort: {
-        multiColumn: false,
-        server: {
-          url: (prev: string, sorted: { index: number; direction: 1 | -1 }[]) => {
-            if (!sorted.length) return prev
-            return withQuery(prev, { sort: columns[sorted[0].index].id + ',' + (sorted[0].direction === 1 ? 'asc' : 'desc') })
-          },
-        },
-      },
-      pagination: {
-        limit: pageSize,
-        server: { url: (prev: string, page: number, limit: number) => withQuery(prev, { page, size: limit }) },
-      },
-      server: {
-        url: withQuery(base, { ...server.params, page: 0, size: pageSize }),
-        headers,
-        then: (page: { content: T[] }) => page.content.map((row) => [...columns.map((c) => c.value(row)), row]),
-        total: (page: { totalElements: number }) => page.totalElements,
-      },
-      language,
-    }
+  const [input, setInput] = useState('')
+  const [query, setQuery] = useState('')
+  const [sortId, setSortId] = useState<string | null>(null)
+  const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(pageSize)
+  const [remote, setRemote] = useState<{ key: string; rows: T[]; total: number; error: string } | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setQuery(input.trim()); setPage(0) }, server ? 350 : 0)
+    return () => window.clearTimeout(timer)
+  }, [input, server])
+
+  const serverKey = server ? JSON.stringify([server.url, server.params, query, sortId, direction, page, size]) : ''
+  useEffect(() => {
+    if (!server) return
+    let cancelled = false
+    const parts = Object.entries({ ...server.params, page: String(page), size: String(size), q: query, sort: sortId ? sortId + ',' + direction : '' })
+      .filter(([, v]) => v !== '').map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v))
+    api.raw<Page<T>>('GET', server.url + '?' + parts.join('&'), undefined, server.token)
+      .then((result) => { if (!cancelled) setRemote({ key: serverKey, rows: result.content, total: result.totalElements, error: '' }) })
+      .catch((e) => { if (!cancelled) setRemote({ key: serverKey, rows: [], total: 0, error: e instanceof Error ? e.message : 'Could not load.' }) })
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature])
+  }, [serverKey, server?.token])
+
+  const local = useMemo(() => {
+    if (server) return { rows: [] as T[], total: 0 }
+    const needle = query.toLowerCase()
+    let list = needle ? rows.filter((row) => columns.some((c) => String(c.value(row)).toLowerCase().includes(needle))) : rows
+    const column = columns.find((c) => c.id === sortId)
+    if (column) {
+      const factor = direction === 'asc' ? 1 : -1
+      list = [...list].sort((a, b) => compare(column.value(a), column.value(b)) * factor)
+    }
+    return { rows: list, total: list.length }
+  }, [server, rows, columns, query, sortId, direction])
+
+  const loading = Boolean(server) && remote?.key !== serverKey
+  const total = server ? (remote?.total ?? 0) : local.total
+  const lastPage = Math.max(0, Math.ceil(total / size) - 1)
+  const safePage = server ? page : Math.min(page, lastPage)
+  const visible = server ? (remote?.rows ?? []) : local.rows.slice(safePage * size, safePage * size + size)
+
+  function sortBy(id: string) {
+    if (sortId === id) setDirection(direction === 'asc' ? 'desc' : 'asc')
+    else { setSortId(id); setDirection('asc') }
+    setPage(0)
+  }
 
   return (
-    <div className="grid-table">
-      <Grid {...(config as object)} />
-    </div>
+    <Box>
+      {search && <TextField size="small" placeholder="Search…" value={input} onChange={(e) => setInput(e.target.value)} sx={{ mb: 1.5, width: { xs: '100%', sm: 320 } }} />}
+      {server && remote?.error && <Typography color="error" variant="body2" sx={{ mb: 1 }}>{remote.error}</Typography>}
+      <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+        <TableContainer sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity .2s' }}>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                {columns.map((c) => (
+                  <TableCell key={c.id} sx={{ fontWeight: 700 }} sortDirection={sortId === c.id ? direction : false}>
+                    {c.sortable === false || !c.name
+                      ? c.name
+                      : <TableSortLabel active={sortId === c.id} direction={sortId === c.id ? direction : 'asc'} onClick={() => sortBy(c.id)}>{c.name}</TableSortLabel>}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {visible.length === 0 ? (
+                <TableRow><TableCell colSpan={columns.length}><Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>{loading ? 'Loading…' : query ? 'No matches.' : emptyText}</Typography></TableCell></TableRow>
+              ) : visible.map((row, index) => (
+                <TableRow key={index} hover>
+                  {columns.map((c) => <TableCell key={c.id}>{c.render ? c.render(row) : c.value(row)}</TableCell>)}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        {total > Math.min(pageSize, 10) && (
+          <TablePagination component="div" count={total} page={safePage} rowsPerPage={size} rowsPerPageOptions={[10, 20, 50, 100]}
+            onPageChange={(_, value) => setPage(value)} onRowsPerPageChange={(e) => { setSize(Number(e.target.value)); setPage(0) }} />
+        )}
+      </Paper>
+    </Box>
   )
 }

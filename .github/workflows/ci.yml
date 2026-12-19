@@ -5,6 +5,8 @@ on:
     branches: [main, "feat/**"]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       health_url:
@@ -17,6 +19,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,12 +38,12 @@ jobs:
         run: npx playwright test
 
   backend-health:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Check deployed backend health
         env:
-          HEALTH_URL: ${{ inputs.health_url || vars.BACKEND_HEALTH_URL }}
+          HEALTH_URL: ${{ inputs.health_url || vars.BACKEND_HEALTH_URL || 'https://manzilflow.onrender.com/api/v1/health' }}
         run: |
           if [ -z "$HEALTH_URL" ]; then
             echo "Provide workflow_dispatch input health_url or set BACKEND_HEALTH_URL."

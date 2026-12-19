@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions,
-  DialogContent, DialogContentText, DialogTitle, MenuItem, Pagination, Snackbar, Stack, TextField, Typography,
+  DialogContent, DialogContentText, DialogTitle, MenuItem, Snackbar, Stack, TextField, Typography,
 } from '@mui/material'
 import { api } from '../api'
 import SoundToggle from '../components/SoundToggle'
@@ -9,7 +9,8 @@ import GoOnlineDriversMap from '../components/GoOnlineDriversMap'
 import { goStatusLabels, goVehicleLabels, money, type GoDriverOption, type GoFare, type GoOrder } from '../go'
 import { playSound, unlockAudio } from '../sound'
 import { formatDateTime } from '../utils'
-import { DataTable, ErrorState, SkeletonList, StatCard, useAsync, type Column } from '../ui'
+import { ErrorState, SkeletonList, StatCard, useAsync } from '../ui'
+import { GridTable, type GridColumn } from '../components/grid'
 
 type GoOrderPage = { content: GoOrder[]; totalPages: number; totalElements: number; number: number; size: number }
 
@@ -49,12 +50,12 @@ function Promos({ token }: { token: string }) {
     try { await api.raw('POST', `/platform/go/promos/${p.id}/active`, { active: !p.active }, token); reload() } catch (e) { setMessage(e instanceof Error ? e.message : 'Could not update') }
   }
 
-  const columns: Column<Promo>[] = [
-    { key: 'code', header: 'Code', sortValue: (p) => p.code, render: (p) => <b>{p.code}</b> },
-    { key: 'off', header: 'Discount', render: (p) => `${p.percentOff}% up to ${money(p.maxDiscount)}` },
-    { key: 'left', header: 'Uses left', render: (p) => (p.usesLeft ?? 'unlimited') },
-    { key: 'state', header: 'State', render: (p) => <Chip size="small" color={p.active ? 'success' : 'default'} label={p.active ? 'Active' : 'Off'} /> },
-    { key: 'act', header: '', render: (p) => <Button size="small" onClick={() => void toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</Button> },
+  const columns: GridColumn<Promo>[] = [
+    { id: 'code', name: 'Code', value: (p) => p.code, render: (p) => <b>{p.code}</b> },
+    { id: 'off', name: 'Discount', value: (p) => p.percentOff, render: (p) => `${p.percentOff}% up to ${money(p.maxDiscount)}` },
+    { id: 'left', name: 'Uses left', value: (p) => p.usesLeft ?? 'unlimited', render: (p) => (p.usesLeft ?? 'unlimited') },
+    { id: 'state', name: 'State', value: (p) => (p.active ? 'Active' : 'Off'), render: (p) => <Chip size="small" color={p.active ? 'success' : 'default'} label={p.active ? 'Active' : 'Off'} /> },
+    { id: 'act', name: '', sortable: false, value: () => '', render: (p) => <Button size="small" onClick={() => void toggle(p)}>{p.active ? 'Turn off' : 'Turn on'}</Button> },
   ]
   return (
     <Card><CardContent>
@@ -67,7 +68,7 @@ function Promos({ token }: { token: string }) {
         <TextField size="small" label="Total uses (optional)" type="number" value={form.usesLeft} onChange={(e) => setForm({ ...form, usesLeft: e.target.value })} />
         <Button variant="contained" disabled={form.code.length < 3} onClick={() => void add()}>Create</Button>
       </Stack>
-      <DataTable columns={columns} rows={data ?? []} rowKey={(p) => p.id} loading={loading} emptyTitle="No promo codes yet" dense />
+      <GridTable columns={columns} rows={data ?? []} emptyText={loading ? 'Loading…' : 'No promo codes yet'} />
     </CardContent></Card>
   )
 }
@@ -352,8 +353,8 @@ function OrderRow({ order, drivers, driversError, token, onChange }: {
 
 export default function GoAdminPanel({ token }: { token: string }) {
   const [orders, setOrders] = useState<GoOrder[]>([])
-  const [orderPage, setOrderPage] = useState(0)
-  const [orderTotalPages, setOrderTotalPages] = useState(0)
+  const [gridVersion, setGridVersion] = useState(0)
+  const [managing, setManaging] = useState<GoOrder | null>(null)
   const [orderTotal, setOrderTotal] = useState(0)
   const [drivers, setDrivers] = useState<GoDriverOption[]>([])
   const [error, setError] = useState('')
@@ -362,11 +363,10 @@ export default function GoAdminPanel({ token }: { token: string }) {
   const knownRequestedIds = useRef<Set<number> | null>(null)
 
   const loadOrders = useCallback(() => {
-    api.raw<GoOrderPage>('GET', `/platform/go/orders/page?page=${orderPage}&size=20`, undefined, token)
+    api.raw<GoOrderPage>('GET', `/platform/go/orders/page?page=0&size=20`, undefined, token)
       .then((result) => {
         const list = result.content
         setOrders(list)
-        setOrderTotalPages(result.totalPages)
         setOrderTotal(result.totalElements)
         const requested = list.filter((order) => order.status === 'REQUESTED')
         if (knownRequestedIds.current === null) {
@@ -384,7 +384,7 @@ export default function GoAdminPanel({ token }: { token: string }) {
         }
       })
       .catch((e) => setError(e.message))
-  }, [token, orderPage])
+  }, [token])
 
   const loadDrivers = useCallback(() => {
     api.raw<GoDriverOption[]>('GET', '/platform/go/drivers', undefined, token)
@@ -405,6 +405,17 @@ export default function GoAdminPanel({ token }: { token: string }) {
     const timer = window.setInterval(load, 8000)
     return () => window.clearInterval(timer)
   }, [load])
+
+  const orderColumns: GridColumn<GoOrder>[] = [
+    { id: 'id', name: 'Order', value: (o) => o.id, render: (o) => '#' + o.id },
+    { id: 'status', name: 'Status', value: (o) => o.status },
+    { id: 'vehicleType', name: 'Vehicle', value: (o) => o.vehicleType },
+    { id: 'pickupAddress', name: 'Pickup', value: (o) => o.pickupAddress },
+    { id: 'dropAddress', name: 'Drop', value: (o) => o.dropAddress },
+    { id: 'distanceKm', name: 'Km', value: (o) => Number(o.distanceKm) },
+    { id: 'fare', name: 'Fare', value: (o) => Number(o.fare), render: (o) => '₹' + o.fare },
+    { id: 'manage', name: '', sortable: false, value: () => '', render: (o) => <Button size="small" onClick={() => setManaging(o)}>Manage</Button> },
+  ]
 
   return (
     <Stack spacing={2}>
@@ -429,18 +440,18 @@ export default function GoAdminPanel({ token }: { token: string }) {
       <Box>
         <Button size="small" sx={{ float: 'right' }} onClick={() => exportOrdersCsv(orders)}>Export CSV</Button>
         <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>Orders ({orderTotal} total · {orders.filter((o) => o.status === 'REQUESTED').length} waiting on this page)</Typography>
-        {orders.length === 0 && <Typography color="text.secondary">No Go orders yet.</Typography>}
-        {orders.map((order) => (
-          <OrderRow
-            key={order.id}
-            order={order}
-            drivers={drivers}
-            driversError={driversError}
-            token={token}
-            onChange={load}
-          />
-        ))}
-        {orderTotalPages > 1 && <Stack direction="row" spacing={2} sx={{ mt: 2, alignItems: "center", justifyContent: "flex-end" }}><Typography variant="caption" color="text.secondary">Page {orderPage + 1} of {orderTotalPages}</Typography><Pagination count={orderTotalPages} page={orderPage + 1} onChange={(_, value) => setOrderPage(value - 1)} size="small" color="primary" /></Stack>}
+        <GridTable<GoOrder>
+          key={gridVersion}
+          columns={orderColumns}
+          server={{ url: '/platform/go/orders/page', token }}
+          pageSize={20}
+          emptyText="No Go orders match."
+        />
+        <Dialog open={managing !== null} onClose={() => setManaging(null)} fullWidth maxWidth="md">
+          <DialogContent>
+            {managing && <OrderRow order={managing} drivers={drivers} driversError={driversError} token={token} onChange={() => { setManaging(null); setGridVersion((v) => v + 1); load() }} />}
+          </DialogContent>
+        </Dialog>
       </Box>
       <Snackbar
         open={Boolean(newOrderNotice)}
